@@ -9,3 +9,7 @@ Test
 Testing
 
 Pai
+
+Sugoi
+
+Yatta
