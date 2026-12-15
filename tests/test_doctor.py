@@ -1,0 +1,83 @@
+﻿import subprocess
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from imageio_ffmpeg import get_ffmpeg_exe, read_frames
+from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtMultimedia import QMediaRecorder
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QPushButton
+
+from models.app_state import AppState
+from ui.main_window import MainWindow
+from ui.routes import Page
+
+
+class DoctorFlow(unittest.TestCase):
+    def test_registration(self):
+        app = QApplication.instance() or QApplication([])
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            state = AppState(root)
+            window = MainWindow(state)
+            window.show()
+            doctor = window.pages[Page.DOCTOR]
+            patient = window.pages[Page.PATIENT]
+            name = window.pages[Page.ROUTINE_NAME]
+            camera = window.pages[Page.REGISTER_CAMERA]
+            clip = window.pages[Page.CLIPPING]
+            window.navigate(Page.DOCTOR)
+            doctor.register()
+            name.name.setText("   ")
+            button = next(b for b in name.findChildren(QPushButton) if b.text() == "Next")
+            self.assertFalse(button.isEnabled())
+            name.name.setText("  Knee Raise  ")
+            with patch("views.register_camera_page.QMediaDevices") as devices:
+                devices.defaultVideoInput.return_value.isNull.return_value = True
+                button.click()
+            self.assertEqual(camera.title.text(), "Knee Raise")
+            self.assertFalse(camera.stop.isEnabled())
+            self.assertFalse(state.routines)
+            source = root / "input.mp4"
+            subprocess.run([get_ffmpeg_exe(), "-loglevel", "error", "-f", "lavfi",
+                            "-i", "testsrc2=size=320x240:duration=2:rate=25",
+                            "-c:v", "libx264", str(source)], check=True)
+            with patch.object(camera, "recorder") as recorder:
+                recorder.actualLocation.return_value = QUrl.fromLocalFile(str(source))
+                recorder.recorderState.return_value = QMediaRecorder.RecorderState.StoppedState
+                camera.finish(Page.CLIPPING)
+            for _ in range(100):
+                if clip.save.isEnabled():
+                    break
+                QTest.qWait(50)
+            self.assertTrue(clip.save.isEnabled(), clip.message.text())
+            clip.start.setValue(500)
+            clip.end.setValue(400)
+            self.assertFalse(clip.save.isEnabled())
+            clip.end.setValue(1500)
+            with patch("views.clipping_page.export_clip", side_effect=OSError("test failure")):
+                clip.save.click()
+            self.assertFalse(state.routines)
+            self.assertTrue(clip.save.isEnabled())
+            self.assertEqual(state.registration.recording, source)
+            clip.save.click()
+            for _ in range(200):
+                if clip.output is None:
+                    break
+                QTest.qWait(50)
+            self.assertIs(window.stack.currentWidget(), doctor, clip.message.text())
+            self.assertEqual(doctor.items.count(), 1)
+            routine, = AppState(root).routines
+            self.assertEqual(routine.name, "Knee Raise")
+            self.assertEqual(patient.items.item(0).data(Qt.ItemDataRole.UserRole), routine.routine_id)
+            frames = read_frames(str(routine.video_path))
+            self.assertAlmostEqual(next(frames)["duration"], 1, delta=0.05)
+            frames.close()
+            state.delete_routine(routine.routine_id)
+            self.assertFalse(AppState(root).routines)
+            self.assertFalse(routine.video_path.exists())
+            self.assertEqual(patient.items.count(), 0)
+            window.close()
+            app.processEvents()

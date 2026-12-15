@@ -1,23 +1,95 @@
-"""shared state management for multi screen app"""
+﻿"""Shared registration draft and published routines."""
 
-from PyQt6.QtCore import QObject, pyqtSignal
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+from PyQt6.QtCore import QObject, QStandardPaths, pyqtSignal
+
+
+@dataclass
+class Registration:
+    name: str = ""
+    recording: Path | None = None
+    start_ms: int = 0
+    end_ms: int = 0
+
+
+@dataclass(frozen=True)
+class Routine:
+    routine_id: str
+    name: str
+    video_path: Path
+    motion_template: Path | None = None
 
 
 class AppState(QObject):
-    """state management for multi screen app"""
+    routines_changed = pyqtSignal()
 
-    # user_name_changed = pyqtSignal(str)
-
-    def __init__(self) -> None:
+    def __init__(self, directory: Path | None = None) -> None:
         super().__init__()
-        # self._user_name = "guest"
+        root = Path(__file__).resolve().parents[2]
+        self.directory = directory or root / "dataset"
+        self.registration = Registration()
+        self._routines = {}
+        self.load_errors = []
+        if directory is None:
+            legacy = Path(QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.AppLocalDataLocation
+            )) / "routines"
+            self._load(legacy, "*.json")
+            self._load(root, "routine-*.json")
+        self._load(self.directory, "routine-*.json")
 
-    # @property
-    # def user_name(self) -> str:
-        # return self._user_name
+    def _load(self, directory: Path, pattern: str) -> None:
+        for file in directory.glob(pattern):
+            try:
+                data = json.loads(file.read_text(encoding="utf-8"))
+                video = file.with_suffix(".mp4")
+                if not video.is_file() or not isinstance(data["name"], str):
+                    raise ValueError("Invalid routine or missing video")
+                template = file.with_suffix(".template") if data.get("template") else None
+                routine_id = file.stem.removeprefix("routine-")
+                self._routines[routine_id] = Routine(routine_id, data["name"], video, template)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                self.load_errors.append(f"{file.name}: {error}")
 
-    # def set_user_name(self, name: str) -> None:
-        # name = name.strip() or "guest"
-        # if name != self._user_name:
-            # self._user_name = name
-            # self.user_name_changed.emit(name)
+    @property
+    def routines(self) -> tuple[Routine, ...]:
+        return tuple(self._routines.values())
+
+    def begin_registration(self) -> None:
+        self.registration = Registration()
+
+    def new_clip_path(self) -> Path:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        return self.directory / f"routine-{uuid4().hex}.mp4"
+
+    def publish(self, video: Path, template: bytes | None = None) -> None:
+        draft = self.registration
+        if not draft.name.strip() or video.stat().st_size == 0:
+            raise ValueError("Missing routine name or empty clip")
+        metadata = video.with_suffix(".json")
+        features = video.with_suffix(".template") if template is not None else None
+        if features:
+            features.write_bytes(template)
+        payload = {"name": draft.name, "template": features is not None}
+        pending = metadata.with_suffix(".tmp")
+        pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        pending.replace(metadata)
+        routine_id = video.stem.removeprefix("routine-")
+        self._routines[routine_id] = Routine(routine_id, draft.name, video, features)
+        self.begin_registration()
+        self.routines_changed.emit()
+
+    def delete_routine(self, routine_id: str) -> None:
+        routine = self._routines[routine_id]
+        if routine.motion_template:
+            routine.motion_template.unlink(missing_ok=True)
+        routine.video_path.unlink(missing_ok=True)
+        try:
+            routine.video_path.with_suffix(".json").unlink(missing_ok=True)
+        finally:
+            del self._routines[routine_id]
+            self.routines_changed.emit()
