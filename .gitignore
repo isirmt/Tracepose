@@ -6,3 +6,7 @@ venv/
 /routine-*.json
 /routine-*.template
 /routine-*.tmp
+/dataset/routine-*.mp4
+/dataset/routine-*.json
+/dataset/routine-*.template
+/dataset/routine-*.tmp

@@ -26,7 +26,7 @@
 
 ## 暫定仕様と担当モジュールの接続
 
-- 保存先はプロジェクトのルート直下（README.md と同じ場所）。動画は `routine-<UUID>.mp4`、登録情報は `routine-<UUID>.json` に保存し、Git の追跡対象から除外する。旧保存先 `%LOCALAPPDATA%\Workshop group1 demo app\routines` の登録も移動せずに読み込む。原録画は一時ディレクトリに置き、撮り直し・保存完了時に削除する。強制終了時にはファイルが残る可能性がある。
+- 初回保存時にプロジェクト直下に `dataset/` を作成する。動画は `dataset/routine-<UUID>.mp4`、登録情報は `dataset/routine-<UUID>.json` に保存し、Git の追跡対象から除外する。プロジェクト直下と `%LOCALAPPDATA%\Workshop group1 demo app\routines` の旧登録も移動せずに読み込む。原録画は一時ディレクトリに置き、撮り直し・保存完了時に削除する。強制終了時にはファイルが残る可能性がある。
 - 保存データは端末内の平文で、アクセス制御や暗号化は未実装。動作確認にはテスト用の映像を使う。
 - 動画担当の実装が入るまでは `imageio-ffmpeg` の FFmpeg で実際に切り出す。置き換え時は入力パス、開始・終了ミリ秒、出力 MP4 パス、完了・失敗通知を接続する。
 - 骨格・時系列特徴量の担当モジュールは未接続。現在は `Routine.motion_template` が `None` のまま動画を登録する。生成済みの値や評価結果を模擬していない。将来は切り出し成功後に特徴量を生成し、`publish(video, template=...)` にバイト列を渡すと同じ ID の `.template` に保存できる。形式と生成失敗時の扱いは担当者間で要調整。

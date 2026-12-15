@@ -29,7 +29,8 @@ class AppState(QObject):
 
     def __init__(self, directory: Path | None = None) -> None:
         super().__init__()
-        self.directory = directory or Path(__file__).resolve().parents[2]
+        root = Path(__file__).resolve().parents[2]
+        self.directory = directory or root / "dataset"
         self.registration = Registration()
         self._routines = {}
         self.load_errors = []
@@ -38,6 +39,7 @@ class AppState(QObject):
                 QStandardPaths.StandardLocation.AppLocalDataLocation
             )) / "routines"
             self._load(legacy, "*.json")
+            self._load(root, "routine-*.json")
         self._load(self.directory, "routine-*.json")
 
     def _load(self, directory: Path, pattern: str) -> None:
