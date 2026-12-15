@@ -1,6 +1,7 @@
 """PyQt multi screen"""
 
 import sys
+from pathlib import Path
 
 from PyQt6.QtWidgets import QApplication
 
@@ -15,6 +16,10 @@ def main() -> int:
     # single state
     state = AppState()
     window = MainWindow(state)
+    stylesheet = Path(__file__).parent / "ui" / "styles.qss"
+    for page in window.pages.values():
+        if page.objectName() == "styledPage":
+            page.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
     window.show()
 
     return app.exec()

@@ -3,13 +3,10 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
-from PyQt6.QtMultimedia import (
-    QCamera, QMediaCaptureSession, QMediaDevices, QMediaFormat, QMediaRecorder,
-)
-from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from models.app_state import AppState
+from ui.camera_preview import CameraPreview
 from ui.routes import Page
 
 
@@ -17,126 +14,17 @@ class RegisterCameraPage(QWidget):
     def __init__(self, state, navigate):
         super().__init__()
         self.state = state
-        self.navigate = navigate
-        self.camera = None
-        self.temp = None
-        self.capture_session = QMediaCaptureSession(self)
-        self.video = QVideoWidget()
-        self.capture_session.setVideoOutput(self.video)
-        self.recorder = QMediaRecorder(self)
-        self.capture_session.setRecorder(self.recorder)
-        media_format = QMediaFormat(QMediaFormat.FileFormat.MPEG4)
-        media_format.setVideoCodec(QMediaFormat.VideoCodec.H264)
-        self.recorder.setMediaFormat(media_format)
-        # PyQt 6.12.1 cannot connect recorderStateChanged on Windows.
-        self.monitor = QTimer(self)
-        self.monitor.setInterval(100)
-        self.monitor.timeout.connect(self.poll)
-        self.recorder.errorChanged.connect(self.check_error)
-        self.title = QLabel()
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
-        self.message = QLabel()
-        self.message.setWordWrap(True)
-        self.stop = QPushButton("Stop Record")
-        self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
-        self.back = QPushButton("Back")
-        self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.title)
-        layout.addWidget(self.video, 1)
-        layout.addWidget(self.message)
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.back)
-        buttons.addStretch()
-        buttons.addWidget(self.stop)
-        layout.addLayout(buttons)
+        self.camera_preview = CameraPreview()
 
-    def showEvent(self, event):
-        super().showEvent(event)
-        self.target = None
-        self.stop.setEnabled(False)
-        self.back.setEnabled(True)
-        self.title.setText(self.state.registration.name)
-        self.message.setText("Starting camera…")
-        device = QMediaDevices.defaultVideoInput()
-        if device.isNull():
-            self.message.setText("No camera found. Connect a camera and go back to retry.")
-            return
-        try:
-            self.temp = TemporaryDirectory(ignore_cleanup_errors=True)
-        except OSError as error:
-            self.message.setText(str(error))
-            return
-        output = Path(self.temp.name) / "recording.mp4"
-        self.recorder.setOutputLocation(QUrl.fromLocalFile(str(output)))
-        self.camera = QCamera(device, self)
-        self.camera.errorOccurred.connect(self.failed)
-        self.camera.activeChanged.connect(self.on_active)
-        self.capture_session.setCamera(self.camera)
-        self.camera.start()
+        back_button = QPushButton("Back")
+        back_button.clicked.connect(lambda: navigate(Page.HOME))
 
-    def on_active(self, active):
-        if active and self.camera and self.target is None:
-            self.monitor.start()
-            self.recorder.record()
+        controls = QVBoxLayout()
+        controls.addWidget(QLabel("Register camera"))
+        controls.addWidget(back_button)
+        controls.addStretch()
 
-    def check_error(self):
-        if self.recorder.error() != QMediaRecorder.Error.NoError:
-            self.failed(None, self.recorder.errorString())
+        layout = QHBoxLayout(self)
+        layout.addWidget(self.camera_preview, 1)
+        layout.addLayout(controls, 1)
 
-    def poll(self):
-        status = self.recorder.recorderState()
-        if self.target is None and status == QMediaRecorder.RecorderState.StoppedState:
-            self.failed(None, self.recorder.errorString() or "Recording stopped unexpectedly")
-        else:
-            self.on_status(status)
-
-    def failed(self, error, message):
-        self.monitor.stop()
-        self.target = None
-        self.message.setText(f"Recording failed: {message}. Go back to retry.")
-        self.stop.setEnabled(False)
-        self.back.setEnabled(True)
-        self.recorder.stop()
-        if self.camera:
-            self.camera.stop()
-
-    def finish(self, target):
-        self.target = target
-        self.stop.setEnabled(False)
-        self.back.setEnabled(False)
-        if self.recorder.recorderState() == QMediaRecorder.RecorderState.StoppedState:
-            self.on_status(self.recorder.recorderState())
-        else:
-            self.recorder.stop()
-
-    def on_status(self, status):
-        if status == QMediaRecorder.RecorderState.RecordingState and self.target is None:
-            self.message.setText("● Recording")
-            self.stop.setEnabled(True)
-        elif status == QMediaRecorder.RecorderState.StoppedState and self.target:
-            target, self.target = self.target, None
-            if target == Page.CLIPPING:
-                path = Path(self.recorder.actualLocation().toLocalFile())
-                if not path.is_file():
-                    self.failed(None, "No video was created")
-                    return
-                self.state.registration.recording = path
-            self.navigate(target)
-
-    def clear_recording(self):
-        if self.temp:
-            self.temp.cleanup()
-            self.temp = None
-
-    def hideEvent(self, event):
-        self.monitor.stop()
-        self.target = None
-        self.recorder.stop()
-        if self.camera:
-            self.camera.stop()
-            self.capture_session.setCamera(None)
-            self.camera.deleteLater()
-            self.camera = None
-        super().hideEvent(event)
