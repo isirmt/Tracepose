@@ -5,6 +5,7 @@ from ui.routes import Page
 from views.home_page import HomePage
 from views.doctor_page import DoctorPage
 from views.patient_page import PatientPage
+from views.register_camera_page import RegisterCameraPage
 
 
 class MainWindow(QMainWindow):
@@ -22,6 +23,7 @@ class MainWindow(QMainWindow):
             Page.HOME: HomePage(state, self.navigate),
             Page.PATIENT: PatientPage(state, self.navigate),
             Page.DOCTOR: DoctorPage(state, self.navigate),
+            Page.REGISTER_CAMERA: RegisterCameraPage(state, self.navigate),
         }
         for page in self.pages.values():
             self.stack.addWidget(page)

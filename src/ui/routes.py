@@ -5,3 +5,4 @@ class Page(Enum):
     HOME = auto()
     PATIENT = auto()
     DOCTOR = auto()
+    REGISTER_CAMERA = auto()
