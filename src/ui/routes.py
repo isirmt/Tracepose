@@ -6,3 +6,4 @@ class Page(Enum):
     PATIENT = auto()
     DOCTOR = auto()
     REGISTER_CAMERA = auto()
+    DEMO_VIDEO = auto()     #Pai edited  
