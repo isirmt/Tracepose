@@ -2,3 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+/routine-*.mp4
+/routine-*.json
+/routine-*.template
+/routine-*.tmp
+/dataset/
