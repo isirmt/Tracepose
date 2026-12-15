@@ -34,6 +34,7 @@ class PatientPage(QWidget):
         layout.addLayout(content, 1)
         controls = QHBoxLayout()
         back = QPushButton("Back")
+        back.clicked.connect(lambda: navigate(Page.HOME))
         controls.addWidget(back)
         layout.addLayout(controls)
 

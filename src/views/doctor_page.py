@@ -5,17 +5,11 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidg
 from models.app_state import AppState
 from ui.routes import Page
 
-
 class DoctorPage(QWidget):
     def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
         super().__init__()
         self.setObjectName("styledPage")
         self.state = state
-        register_button = QPushButton("register a routine")
-        register_button.clicked.connect(lambda: navigate(Page.REGISTER_CAMERA))
-        back_button = QPushButton("Back")
-        back_button.clicked.connect(lambda: navigate(Page.HOME))
-
         layout = QVBoxLayout(self)
         layout.setContentsMargins(32, 32, 32, 32)
         title = QLabel("Doctor")
@@ -25,6 +19,7 @@ class DoctorPage(QWidget):
         register = QPushButton("register a routine")
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
+        register.clicked.connect(lambda: navigate(Page.REGISTER_CAMERA))
         content.addWidget(register, 1, Qt.AlignmentFlag.AlignCenter)
         routines = QVBoxLayout()
         routines.addWidget(QLabel("Registered routines"))
@@ -36,6 +31,7 @@ class DoctorPage(QWidget):
         content.addLayout(routines, 1)
         layout.addLayout(content, 1)
         back = QPushButton("Back")
+        back.clicked.connect(lambda: navigate(Page.HOME))
         controls = QHBoxLayout()
         controls.addWidget(back)
         layout.addLayout(controls)
