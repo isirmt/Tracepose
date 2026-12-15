@@ -6,3 +6,5 @@ class Page(Enum):
     PATIENT = auto()
     DOCTOR = auto()
     REGISTER_CAMERA = auto()
+    ROUTINE_NAME = auto()
+    CLIPPING = auto()

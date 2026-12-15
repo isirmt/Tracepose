@@ -1,6 +1,7 @@
-"""Register camera 画面。"""
+﻿"""Record only while the recording page is active."""
 
-from collections.abc import Callable
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -10,7 +11,7 @@ from ui.routes import Page
 
 
 class RegisterCameraPage(QWidget):
-    def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
+    def __init__(self, state, navigate):
         super().__init__()
         self.state = state
         self.camera_preview = CameraPreview()
