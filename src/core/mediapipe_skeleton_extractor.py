@@ -41,6 +41,10 @@ def normalize_pose_3d(world_landmarks):
 
     return pts[BODY_JOINTS]  # shape: (12, 3)
 
+def smooth_clip(clip):
+    """Averages each frame with its neighbors to calm down shaky joints."""
+    padded = np.pad(clip, ((1, 1), (0, 0), (0, 0)), mode="edge")
+    return ((padded[:-2] + padded[1:-1] + padded[2:]) / 3.0).astype(np.float32)
 
 def level_clip_tilt(clip):
     """Fixes camera tilt using the straightest standing frame in the clip."""
@@ -126,4 +130,4 @@ def extract_from_video(video_path, model_path="models/pose_landmarker_full.task"
 # Pick 30 evenly spaced frames
     indices = np.linspace(0, len(valid_frames) - 1, num_frames).astype(int)
     clip = np.array(valid_frames, dtype=np.float32)[indices]
-    return level_clip_tilt(clip)  # shape: (30, 12, 3)
+    return level_clip_tilt(smooth_clip(clip))  # shape: (30, 12, 3)
