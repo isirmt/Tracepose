@@ -33,3 +33,11 @@ python .\src\app.py
 (Mac/Linux)
 python ./src/app.py
 ```
+
+
+## Video Skeleton Extractor Section
+This is how to extract skeleton value into an npz file.
+python -m src.core.extract_skeleton_value in console
+
+Run this to view how it mapped.
+view python src/core/view_skeleton.py
