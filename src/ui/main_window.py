@@ -4,6 +4,7 @@ from models.app_state import AppState
 from ui.routes import Page
 from views.home_page import HomePage
 from views.doctor_page import DoctorPage
+from views.patient_page import PatientPage
 
 
 class MainWindow(QMainWindow):
@@ -11,7 +12,6 @@ class MainWindow(QMainWindow):
 
     def __init__(self, state: AppState) -> None:
         super().__init__()
-        self.state = state
         self.setWindowTitle("Demo app")
         self.resize(800, 600)
 
@@ -20,6 +20,7 @@ class MainWindow(QMainWindow):
 
         self.pages = {
             Page.HOME: HomePage(state, self.navigate),
+            Page.PATIENT: PatientPage(state, self.navigate),
             Page.DOCTOR: DoctorPage(state, self.navigate),
         }
         for page in self.pages.values():
