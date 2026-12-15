@@ -1,15 +1,35 @@
-Hi! 😊
+# SIIT-CU group1 subject
 
----
+## How to launch demo app
 
-Python
+in the project root,
 
-Test
+```
+python -m venv .venv
+```
 
-Testing
+Next,
 
-Pai
+```
+(Windows)
+.\.venv\Scripts\Activate.ps1
 
-Sugoi
+(Mac/Linux)
+./.venv/bin/activate
+```
 
-Yatta
+Next,
+
+```
+pip install -r ./requirements.txt
+```
+
+Final,
+
+```
+(Windows)
+python .\src\app.py
+
+(Mac/Linux)
+python ./src/app.py
+```
