@@ -1,20 +1,18 @@
-"""Describe one out-and-back movement without assuming an exercise type."""
+"""Learn the ordered poses of one cycle without assuming an exercise type."""
 
 import numpy as np
 
 from .mediapipe_skeleton_extractor import BODY_JOINTS
-from .pose_sequence import PoseSequence
+from .pose_sequence import ROOT, PoseSequence, resample_vectors
 
 
-PROFILE_VERSION = 1
+PROFILE_VERSION = 2
 RATE_HZ = 30
 MIN_DURATION_MS = 500
 MIN_EXCURSION = 0.10  # torso lengths
 RELATIVE_CUTOFF = 0.35
+ACTIVE_FRACTION = 0.55
 
-# Remove translation of the limb root. Hips retain height above the ankle floor.
-ROOT = {11: 23, 12: 24, 13: 11, 14: 12, 15: 11, 16: 12,
-        25: 23, 26: 24, 27: 23, 28: 24}
 JOINT_NAMES = dict(zip(BODY_JOINTS, (
     "L shoulder", "R shoulder", "L elbow", "R elbow", "L wrist", "R wrist",
     "L hip", "R hip", "L knee", "R knee", "L ankle", "R ankle",
@@ -24,6 +22,39 @@ JOINT_NAMES = dict(zip(BODY_JOINTS, (
 def _smooth(x):
     padded = np.pad(x, ((2, 2), (0, 0)), mode="edge")
     return np.median(np.lib.stride_tricks.sliding_window_view(padded, 5, axis=0), axis=-1)
+
+
+def _peaks(signal):
+    """Yield the middle of each sustained peak plateau, with hysteresis."""
+    start = None
+    for index, value in enumerate(signal):
+        if start is None and value >= 0.65:
+            start = index
+        if start is not None and (value <= 0.30 or index == len(signal) - 1):
+            if index - start >= 3:
+                peak = start + int(signal[start:index].argmax())
+                left = right = peak
+                while left > 0 and signal[left - 1] >= 0.95 * signal[peak]:
+                    left -= 1
+                while right + 1 < len(signal) and signal[right + 1] >= 0.95 * signal[peak]:
+                    right += 1
+                yield (left + right) // 2
+            start = None
+
+
+def _turns(activity):
+    """Merge concurrent peaks while retaining successive distinct poses."""
+    candidates = [(i, k) for k, signal in enumerate(activity.T) for i in _peaks(signal)]
+    turns = []
+    for index, k in sorted(candidates):
+        if turns:
+            last, prev = turns[-1]
+            if index - last < 5 or (k != prev and activity[last, k] > ACTIVE_FRACTION
+                                     and activity[index, prev] > ACTIVE_FRACTION
+                                     and activity[last:index, k].min() > .30):
+                continue
+        turns.append((index, k))
+    return [index for index, _ in turns]
 
 
 def extract_motion_profile(sequence: PoseSequence) -> dict:
@@ -38,26 +69,17 @@ def extract_motion_profile(sequence: PoseSequence) -> dict:
     if duration < MIN_DURATION_MS:
         return unavailable("Clip too short. Select one complete repetition.")
 
-    positions = {}
-    for joint in BODY_JOINTS:
-        try:
-            positions[joint] = sequence.features([joint], rate_hz=RATE_HZ).astype(np.float64)
-        except ValueError:
-            # A hidden wrist need not invalidate a usable leg movement.
-            excluded.append(joint)
-
-    if not positions:
-        return unavailable("Missing endpoints or gaps over 100 ms. Check full-body visibility.")
-
+    local = sequence.motion_vectors()
     vectors = {}
     excursions = {}
     noise = {}
-    for joint, xyz in positions.items():
-        root = ROOT.get(joint)
-        if root is not None and root not in positions:
+    for column, joint in enumerate(BODY_JOINTS):
+        try:
+            relative = resample_vectors(sequence.timestamp_ms, local[:, [column]], [joint],
+                                        rate_hz=RATE_HZ).astype(np.float64)
+        except ValueError:
             excluded.append(joint)
             continue
-        relative = xyz - positions[root] if root is not None else xyz
         vectors[joint] = relative
         smooth = _smooth(relative)
         baseline = np.median(smooth[:3], axis=0)
@@ -65,7 +87,7 @@ def extract_motion_profile(sequence: PoseSequence) -> dict:
         noise[joint] = np.median(np.linalg.norm(np.diff(relative, axis=0), axis=1))
 
     if not excursions:
-        return unavailable("Missing limb reference points.")
+        return unavailable("Missing endpoints or gaps over 100 ms. Check visibility.")
     amplitudes = {j: float(np.percentile(d, 95)) for j, d in excursions.items()}
     profile["excursion"] = {str(j): round(v, 5) for j, v in amplitudes.items()}
     reliable = [j for j, v in amplitudes.items() if v >= max(MIN_EXCURSION, 4 * noise[j])]
@@ -74,46 +96,39 @@ def extract_motion_profile(sequence: PoseSequence) -> dict:
     cutoff = max(amplitudes[j] for j in reliable) * RELATIVE_CUTOFF
     joints = [j for j in reliable if amplitudes[j] >= cutoff]
 
-    # Equalize the contribution of each selected joint before locating the turn.
-    activity = np.mean([np.minimum(excursions[j] / amplitudes[j], 1.1) for j in joints], axis=0)
-    if np.median(activity[-3:]) > 0.40:
+    # Find sustained departures per joint. Averaging all channels first hides
+    # movements where different parts of the body take turns.
+    activity = np.stack([excursions[j] / amplitudes[j] for j in joints], axis=1)
+    if np.max(np.median(activity[-3:], axis=0)) > 0.40:
         return unavailable("No return to the starting pose. Adjust the end of the clip.")
-    # Count distinct departures using hysteresis so a held pose stays one event.
-    away = False
-    events = 0
-    for value in activity:
-        if value >= 0.65 and not away:
-            events += 1
-            away = True
-        elif value <= 0.30:
-            away = False
-    if events != 1:
-        return unavailable("Expected one clear repetition. Adjust the clip boundaries.")
-
-    peak = int(np.argmax(activity))
-    # Use the midpoint of the contiguous peak plateau, not its first frame.
-    near_peak = activity >= 0.95 * activity[peak]
-    left = right = peak
-    while left > 0 and near_peak[left - 1]:
-        left -= 1
-    while right + 1 < len(activity) and near_peak[right + 1]:
-        right += 1
-    turn = (left + right) // 2
-    if turn < 3 or turn >= len(activity) - 3:
-        return unavailable("Turning pose too close to a clip boundary.")
+    turns = _turns(activity)
+    if not turns or turns[0] < 3 or turns[-1] >= len(activity) - 3:
+        return unavailable("No distinct turning pose inside the clip.")
 
     def key_pose(index, timestamp):
         window = slice(max(0, index - 2), index + 3)
-        xyz = [np.median(positions[j][window], axis=0).tolist() for j in joints]
+        frame = int(np.argmin(np.abs(sequence.timestamp_ms - timestamp)))
+        xyz = [sequence.pose[frame, BODY_JOINTS.index(j)].tolist()
+               if sequence.valid[frame, BODY_JOINTS.index(j)] else None for j in joints]
         # Keep the features that defined the turn, even if their roots were static.
         relative = [np.median(vectors[j][window], axis=0).tolist() for j in joints]
-        frame = int(np.argmin(np.abs(sequence.timestamp_ms - timestamp)))
         return {"timestamp_ms": timestamp, "frame": frame, "xyz": xyz, "relative_xyz": relative}
+
+    start = key_pose(0, 0)
+    poses = [key_pose(i, round(i * 1000 / RATE_HZ)) for i in turns]
+    displacements = np.array([pose["relative_xyz"] for pose in poses]) - start["relative_xyz"]
+    scale = np.array([amplitudes[j] for j in joints])
+    directions = (displacements / scale[:, None]).reshape(len(poses), -1)
+    lengths = np.linalg.norm(directions, axis=1)
+    if not (np.linalg.norm(displacements, axis=2) >= ACTIVE_FRACTION * scale).any(axis=1).all():
+        return unavailable("Unstable turning pose.")
+    directions /= lengths[:, None]
+    if np.any(np.triu(directions @ directions.T, k=1) > .85):
+        return unavailable("Repeated turning pose. Select one complete cycle.")
 
     return {
         **profile, "status": "ok", "joint_ids": joints, "root_ids": [ROOT.get(j) for j in joints],
-        "start": key_pose(0, 0),
-        "turn": key_pose(turn, round(turn * 1000 / RATE_HZ)),
+        "start": start, "turn": poses[0], "turns": poses,
         "end": key_pose(len(activity) - 1, duration),
     }
 
