@@ -1,7 +1,7 @@
 """Routine practice screen (layout preview)."""
 from collections.abc import Callable
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QListWidget, QListWidgetItem, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
 from ui.routes import Page
@@ -30,6 +30,11 @@ class PatientPage(QWidget):
         side.addWidget(self.camera_preview, 3)
         count = placeholder("0 / 10 times")
         side.addWidget(count, 1)
+        self.items = QListWidget()
+        self.items.setMaximumHeight(90)
+        side.addWidget(self.items)
+        state.routines_changed.connect(self.refresh)
+        self.refresh()
         content.addLayout(side, 2)
         layout.addLayout(content, 1)
         controls = QHBoxLayout()
@@ -38,3 +43,9 @@ class PatientPage(QWidget):
         controls.addWidget(back)
         layout.addLayout(controls)
 
+
+    def refresh(self):
+        self.items.clear()
+        for routine in self.state.routines:
+            item = QListWidgetItem(routine.name, self.items)
+            item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
