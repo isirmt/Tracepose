@@ -10,6 +10,8 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from models.app_state import AppState, Routine
+from core.pose_sequence import PoseSequence, SequenceBuilder
+from views.clipping_page import ClippingPage
 from ui.pose_preview import LivePreview, ReviewDialog
 from ui.routes import Page
 from views.doctor_page import DoctorPage
@@ -37,6 +39,8 @@ class PoseReviewTest(unittest.TestCase):
         preview = LivePreview()
         preview.show()
         preview.start()
+        builder = SequenceBuilder()
+        preview.worker.sample.connect(builder.append)
         video = cv2.VideoCapture(str(VIDEO))
         try:
             ok, frame = video.read()
@@ -49,11 +53,38 @@ class PoseReviewTest(unittest.TestCase):
                 if preview.total:
                     break
             self.assertEqual(preview.detected, 1, preview.status.text())
+            self.assertEqual(builder.finish().pose.shape, (1, 12, 3))
         finally:
             video.release()
             preview.shutdown()
             preview.close()
         self.assertIsNone(preview.worker)
+
+    def test_trimmed_template(self):
+        with TemporaryDirectory() as folder:
+            state = AppState(Path(folder))
+            state.registration.name = "Squat"
+            state.registration.recording = VIDEO
+            state.registration.start_ms = 500
+            state.registration.end_ms = 1500
+            page = ClippingPage(state, lambda _: None)
+            page.submit()
+            for _ in range(600):
+                if page.output is None:
+                    break
+                QTest.qWait(50)
+            self.assertIsNone(page.output, page.message.text())
+            routine, = AppState(Path(folder)).routines
+            seq = PoseSequence.load(routine.motion_template)
+            self.assertTrue(seq.valid.any())
+            self.assertEqual(seq.timestamp_ms[0], 0)
+            self.assertLess(abs(int(seq.timestamp_ms[-1]) - 1000), 100)
+            video = cv2.VideoCapture(str(routine.video_path))
+            try:
+                self.assertEqual(len(seq.pose), int(video.get(cv2.CAP_PROP_FRAME_COUNT)))
+            finally:
+                video.release()
+                page.close()
 
     def test_open_video(self):
         with TemporaryDirectory() as folder:

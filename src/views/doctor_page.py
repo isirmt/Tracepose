@@ -84,6 +84,10 @@ class DoctorPage(QWidget):
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             layout.addWidget(name, 1)
+            if not routine.motion_template or not routine.motion_template.is_file():
+                info = QLabel("Video only")
+                info.setToolTip("No 3D template saved. You can still review the video.")
+                layout.addWidget(info)
             review = QPushButton("Review")
             review.clicked.connect(lambda _, r=routine: self.review(r))
             layout.addWidget(review)

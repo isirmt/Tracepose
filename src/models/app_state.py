@@ -80,14 +80,20 @@ class AppState(QObject):
             raise ValueError("Missing routine name or empty clip")
         metadata = video.with_suffix(".json")
         features = video.with_suffix(".template") if template is not None else None
-        if features:
-            features.write_bytes(template)
         payload = {"name": draft.name, "template": features is not None}
         if draft.live_counts:
             payload["live_counts"] = draft.live_counts
         pending = metadata.with_suffix(".tmp")
-        pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        pending.replace(metadata)
+        try:
+            if features:
+                features.write_bytes(template)
+            pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+            pending.replace(metadata)
+        except OSError:
+            if features:
+                features.unlink(missing_ok=True)
+            pending.unlink(missing_ok=True)
+            raise
         routine_id = video.stem.removeprefix("routine-")
         self._routines[routine_id] = Routine(routine_id, draft.name, video, features, draft.live_counts)
         self.begin_registration()
