@@ -9,6 +9,8 @@ import subprocess
 from pathlib import Path
 from typing import Optional
 
+from imageio_ffmpeg import get_ffmpeg_exe
+
 ALLOWED_EXT = {".mp4", ".webm", ".mov"}
 
 # <project root>/uploads  (this file lives in <project root>/src/core/)
@@ -20,7 +22,11 @@ class VideoError(Exception):
 
 
 def ffmpeg_available() -> bool:
-    return shutil.which("ffmpeg") is not None
+    try:
+        get_ffmpeg_exe()
+        return True
+    except (OSError, RuntimeError):
+        return False
 
 
 def list_videos() -> list:
@@ -45,7 +51,7 @@ def trim_video(src: Path, dst: Path, start: float, end: float) -> None:
         raise VideoError("Trimming needs ffmpeg installed on this computer.")
 
     cmd = [
-        "ffmpeg", "-y", "-i", str(src),
+        get_ffmpeg_exe(), "-y", "-i", str(src),
         "-ss", str(start), "-t", str(end - start),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
         "-movflags", "+faststart",
@@ -55,6 +61,8 @@ def trim_video(src: Path, dst: Path, start: float, end: float) -> None:
         subprocess.run(cmd, check=True, capture_output=True)
     except subprocess.CalledProcessError:
         raise VideoError("Trimming failed. Is the video file ok?")
+    except (OSError, RuntimeError):
+        raise VideoError("Could not start ffmpeg.")
 
 
 def save_video(src, start: Optional[float] = None, end: Optional[float] = None) -> Path:
