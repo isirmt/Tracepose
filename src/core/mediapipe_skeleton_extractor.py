@@ -10,7 +10,7 @@ LEFT_HIP, RIGHT_HIP = 23, 24
 LEFT_ANKLE, RIGHT_ANKLE = 27, 28
 
 
-def normalize_pose_3d(world_landmarks):
+def normalize_pose_3d(world_landmarks, *, use_floor=True):
     """Centers horizontally on hips, rotates to face forward, scales by torso, and pins lowest foot to floor."""
     pts = np.array([[lm.x, lm.y, lm.z] for lm in world_landmarks], dtype=np.float32)
 
@@ -37,8 +37,9 @@ def normalize_pose_3d(world_landmarks):
     pts = pts / torso_length
 
     # 4. Pin the lowest ankle to the floor (y = 0) so hips can move up and down
-    floor_y = max(pts[LEFT_ANKLE, 1], pts[RIGHT_ANKLE, 1])
-    pts[:, 1] -= floor_y
+    if use_floor:
+        floor_y = max(pts[LEFT_ANKLE, 1], pts[RIGHT_ANKLE, 1])
+        pts[:, 1] -= floor_y
 
     return pts[BODY_JOINTS]  # shape: (12, 3)
 
