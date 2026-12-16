@@ -261,13 +261,17 @@ class ReviewDialog(QDialog):
         try:
             names = ", ".join(JOINT_NAMES[j] for j in profile["joint_ids"])
             excluded = ", ".join(JOINT_NAMES[j] for j in profile["excluded_ids"])
-            self.turn_frame = int(profile["turn"]["frame"])
-            seconds = profile["turn"]["timestamp_ms"] / 1000
+            turns = profile["turns"]
+            self.turn_frames = [int(p["frame"]) for p in turns]
+            self.turn_frame = self.turn_frames[0]
+            times = "   →   ".join(f"{p['timestamp_ms'] / 1000:.2f} s" for p in turns)
             duration = profile["duration_ms"] / 1000
         except (KeyError, TypeError, ValueError):
             self.profile_label.setText("Invalid motion profile.")
             return
-        text = f"Start 0.00 s   →   Turn {seconds:.2f} s   →   End {duration:.2f} s\nActive joints: {names}"
+        text = f"Start 0.00 s   →   {times}   →   End {duration:.2f} s\nActive joints: {names}"
+        if len(turns) > 1:
+            self.turn.setText("Next key pose")
         if excluded:
             text += f"\nInsufficient tracking: {excluded}"
         self.profile_label.setText(text)
@@ -277,6 +281,8 @@ class ReviewDialog(QDialog):
         if self.timer.isActive():
             self.toggle()
         self.slider.setValue(self.turn_frame)
+        index = self.turn_frames.index(self.turn_frame)
+        self.turn_frame = self.turn_frames[(index + 1) % len(self.turn_frames)]
 
     def ready(self, poses):
         self.poses = poses
