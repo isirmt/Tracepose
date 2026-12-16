@@ -115,8 +115,8 @@ def detect_rgb(detector, rgb, timestamp):
     return detector.detect_for_video(image, timestamp)
 
 
-def extract_from_video(video_path, model_path=MODEL, num_frames=30):
-    """Extract evenly spaced normalized 3D skeletons from a video file."""
+def extract_from_video(video_path, model_path=MODEL, num_frames=None, return_metadata=False):
+    """Extract normalized 3D skeletons from a video file."""
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
 
@@ -127,14 +127,14 @@ def extract_from_video(video_path, model_path=MODEL, num_frames=30):
     last_ts = -1
 
     with video_detector(model_path) as landmarker:
-        frame_idx = 0
         while cap.isOpened():
             ok, frame = cap.read()
             if not ok:
                 break
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            ts_ms = int((frame_idx / fps) * 1000)
+            ts_ms = max(last_ts + 1, int((frame_idx / fps) * 1000))
+            last_ts = ts_ms
 
             result = detect_rgb(landmarker, rgb, ts_ms)
             pose_3d = extract_from_result(result)

@@ -3,8 +3,13 @@ import threading
 import time
 import cv2
 import numpy as np
-import mediapipe as mp
-from src.core.mediapipe_skeleton_extractor import BODY_JOINTS, extract_from_result
+from src.core.mediapipe_skeleton_extractor import (
+    BODY_JOINTS,
+    MODEL,
+    detect_rgb,
+    extract_from_result,
+    video_detector,
+)
 
 try:
     import winsound
@@ -12,7 +17,6 @@ except ImportError:
     winsound = None
 
 NPZ_PATH = "dataset/extracted/skeleton_dataset.npz"
-MODEL_PATH = "models/pose_landmarker_full.task"
 
 # Tuning settings
 PASS_THRESHOLD = 75.0   # Minimum % to pass a stage
@@ -158,7 +162,7 @@ def run_live_pose_checker(
     rest_sec=20.0,       # Rest seconds between sets
     audio_enabled=True,
     npz_path=NPZ_PATH,
-    model_path=MODEL_PATH,
+    model_path=MODEL,
     pass_threshold=PASS_THRESHOLD,
     camera_index=0,
 ):
@@ -204,13 +208,7 @@ def run_live_pose_checker(
     rest_end = 0.0
     last_countdown = None
 
-    options = mp.tasks.vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(model_path)),
-        running_mode=mp.tasks.vision.RunningMode.VIDEO,
-        num_poses=1,
-    )
-
-    with mp.tasks.vision.PoseLandmarker.create_from_options(options) as landmarker:
+    with video_detector(model_path) as landmarker:
         while cap.isOpened():
             ok, frame = cap.read()
             if not ok:
@@ -233,7 +231,6 @@ def run_live_pose_checker(
                 remaining = max(0.0, rest_end - now)
                 sec_left = int(np.ceil(remaining))
 
-                # Play 3-2-1 countdown beeps before the next set starts
                 if 1 <= sec_left <= 3 and sec_left != last_countdown:
                     audio.play((600, 100))
                     last_countdown = sec_left
@@ -256,7 +253,6 @@ def run_live_pose_checker(
                     )
 
             else:
-                # Active set: play steady half-rep pacing cues once the set begins
                 if set_started and pace_sec > 0 and now >= next_beat:
                     tone = (480, 90) if beat_step == 0 else (620, 90)
                     audio.play(tone)
@@ -264,7 +260,6 @@ def run_live_pose_checker(
                     next_beat = now + (pace_sec / 2.0)
 
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
 
                 if is_video_file:
                     ts_ms = max(last_ts + 1, int((frame_idx / fps) * 1000))
@@ -273,7 +268,7 @@ def run_live_pose_checker(
                 last_ts = ts_ms
                 frame_idx += 1
 
-                result = landmarker.detect_for_video(mp_image, ts_ms)
+                result = detect_rgb(landmarker, rgb, ts_ms)
                 live_pose = extract_from_result(result)
 
                 if live_pose is not None and result.pose_landmarks:
