@@ -1,4 +1,4 @@
-﻿"""Shared registration draft and published routines."""
+"""Shared registration draft and published routines."""
 
 import json
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ class Registration:
     recording: Path | None = None
     start_ms: int = 0
     end_ms: int = 0
+    live_counts: tuple[int, int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class Routine:
     name: str
     video_path: Path
     motion_template: Path | None = None
+    live_counts: tuple[int, int, int, int] | None = None
 
 
 class AppState(QObject):
@@ -51,7 +53,12 @@ class AppState(QObject):
                     raise ValueError("Invalid routine or missing video")
                 template = file.with_suffix(".template") if data.get("template") else None
                 routine_id = file.stem.removeprefix("routine-")
-                self._routines[routine_id] = Routine(routine_id, data["name"], video, template)
+                counts = data.get("live_counts")
+                if isinstance(counts, list) and len(counts) == 4 and all(type(n) is int for n in counts):
+                    counts = tuple(counts)
+                else:
+                    counts = None
+                self._routines[routine_id] = Routine(routine_id, data["name"], video, template, counts)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.load_errors.append(f"{file.name}: {error}")
 
@@ -75,11 +82,13 @@ class AppState(QObject):
         if features:
             features.write_bytes(template)
         payload = {"name": draft.name, "template": features is not None}
+        if draft.live_counts:
+            payload["live_counts"] = draft.live_counts
         pending = metadata.with_suffix(".tmp")
         pending.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         pending.replace(metadata)
         routine_id = video.stem.removeprefix("routine-")
-        self._routines[routine_id] = Routine(routine_id, draft.name, video, features)
+        self._routines[routine_id] = Routine(routine_id, draft.name, video, features, draft.live_counts)
         self.begin_registration()
         self.routines_changed.emit()
 

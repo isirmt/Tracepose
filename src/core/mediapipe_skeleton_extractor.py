@@ -1,3 +1,4 @@
+from pathlib import Path
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -90,19 +91,41 @@ def extract_from_result(result):
     return normalize_pose_3d(result.pose_world_landmarks[0])
 
 
-def extract_from_video(video_path, model_path="models/pose_landmarker_full.task", num_frames=30):
-    """Extracts 30 evenly spaced normalized 3D skeletons from a video file."""
+MODEL = Path(__file__).resolve().parents[2] / "models" / "pose_landmarker_full.task"
+
+
+def video_detector(model_path=MODEL):
+    # Loading bytes also works with non-ASCII Windows project paths.
     options = mp.tasks.vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=model_path),
+        base_options=mp.tasks.BaseOptions(model_asset_buffer=Path(model_path).read_bytes()),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
         num_poses=1,
     )
+    return mp.tasks.vision.PoseLandmarker.create_from_options(options)
 
+
+def image_joints(result):
+    """Keep anatomical indices but suppress unreliable or off-screen endpoints."""
+    if not result.pose_landmarks:
+        return {}
+    landmarks = result.pose_landmarks[0]
+    return {i: (pt.x, pt.y) for i in BODY_JOINTS
+            if (pt := landmarks[i]).visibility >= 0.5 and pt.presence >= 0.5
+            and 0 <= pt.x < 1 and 0 <= pt.y < 1}
+
+
+def detect_rgb(detector, rgb, timestamp):
+    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    return detector.detect_for_video(image, timestamp)
+
+
+def extract_from_video(video_path, model_path=MODEL, num_frames=30):
+    """Extract evenly spaced normalized 3D skeletons from a video file."""
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     valid_frames = []
 
-    with mp.tasks.vision.PoseLandmarker.create_from_options(options) as landmarker:
+    with video_detector(model_path) as landmarker:
         frame_idx = 0
         while cap.isOpened():
             ok, frame = cap.read()
@@ -110,10 +133,9 @@ def extract_from_video(video_path, model_path="models/pose_landmarker_full.task"
                 break
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
             ts_ms = int((frame_idx / fps) * 1000)
 
-            result = landmarker.detect_for_video(mp_image, ts_ms)
+            result = detect_rgb(landmarker, rgb, ts_ms)
             pose_3d = extract_from_result(result)
 
             # Skip frames where MediaPipe could not detect a person
