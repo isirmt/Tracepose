@@ -47,6 +47,8 @@ class OpenVideoFlow(unittest.TestCase):
                 click(doctor, "Open Video…")
             self.assertIs(window.stack.currentWidget(), name)
             name.name.setText("  Squat copy ")
+            name.target.setValue(7)
+            name.threshold.setValue(0.42)
             click(name, "Next")
             self.assertIs(window.stack.currentWidget(), clip)  # trimming page, not the camera
             self.assertEqual(clip.back.text(), "Back")
@@ -64,6 +66,9 @@ class OpenVideoFlow(unittest.TestCase):
             self.wait_until(lambda: window.stack.currentWidget() is doctor)
 
             self.assertEqual([r.name for r in state.routines], ["Squat copy (Rep: 1)"])
+            loaded, = AppState(Path(folder)).routines
+            self.assertEqual((loaded.exercise, loaded.target_reps, loaded.dtw_threshold),
+                             ("squat", 7, 0.42))
             self.assertEqual(doctor.items.count(), 1)
             saved = video_seconds(state.routines[0].video_path)
             self.assertAlmostEqual(saved, total / 2000, delta=0.6)
@@ -76,6 +81,7 @@ class OpenVideoFlow(unittest.TestCase):
             window = MainWindow(state)
             window.show()
             state.registration.name = "Squat"
+            state.registration.target_reps = 6
             state.registration.recording = VIDEO
             state.registration.from_file = True
             window.navigate(Page.CLIPPING)
@@ -93,6 +99,7 @@ class OpenVideoFlow(unittest.TestCase):
 
             self.assertEqual(sorted(r.name for r in state.routines), ["Squat (Rep: 1)", "Squat (Rep: 2)"])
             for routine in state.routines:
+                self.assertEqual(routine.target_reps, 6)
                 self.assertAlmostEqual(video_seconds(routine.video_path), 2, delta=0.3)
 
 

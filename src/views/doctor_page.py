@@ -5,7 +5,8 @@ from PyQt6.QtCore import QStandardPaths, Qt
 from PyQt6.QtGui import QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QComboBox, QDoubleSpinBox, QFormLayout, QMessageBox, QPushButton, QSpinBox,
+    QVBoxLayout, QWidget,
 )
 
 from models.app_state import AppState
@@ -84,6 +85,8 @@ class DoctorPage(QWidget):
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             layout.addWidget(name, 1)
+            if routine.exercise == "squat":
+                layout.addWidget(QLabel(f"{routine.target_reps} reps"))
             if not routine.motion_template or not routine.motion_template.is_file():
                 info = QLabel("Video only")
                 info.setToolTip("No 3D template saved. You can still review the video.")
@@ -122,9 +125,29 @@ class RoutineNamePage(QWidget):
         layout.addStretch()
         layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
         self.name = QLineEdit()
-        self.name.setPlaceholderText("e.g. Knee Raise")
+        self.name.setPlaceholderText("e.g. Squat")
         self.name.setFixedWidth(360)
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
+        settings = QWidget()
+        settings.setFixedWidth(384)
+        form = QFormLayout(settings)
+        self.exercise = QComboBox()
+        self.exercise.addItem("Squat · DTW comparison", "squat")
+        self.exercise.addItem("Other · playback only", "other")
+        self.target = QSpinBox()
+        self.target.setRange(1, 100)
+        self.threshold = QDoubleSpinBox()
+        self.threshold.setRange(0.01, 10.0)
+        self.threshold.setSingleStep(0.05)
+        form.addRow("Exercise", self.exercise)
+        form.addRow("Target reps", self.target)
+        form.addRow("Max DTW distance", self.threshold)
+        note = QLabel("Use one complete squat per clip. A lower distance is a closer match. "
+                      "The default is experimental.")
+        note.setWordWrap(True)
+        form.addRow(note)
+        self.exercise.currentIndexChanged.connect(self.update_settings)
+        layout.addWidget(settings, alignment=Qt.AlignmentFlag.AlignCenter)
         self.hint = QLabel()
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = QPushButton("Next")
@@ -140,19 +163,33 @@ class RoutineNamePage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.name.setText(self.state.registration.name)
+        draft = self.state.registration
+        self.name.setText(draft.name)
+        self.exercise.setCurrentIndex(self.exercise.findData(draft.exercise))
+        self.target.setValue(draft.target_reps)
+        self.threshold.setValue(draft.dtw_threshold)
+        self.update_settings()
         self.name.setFocus()
         if self.state.registration.from_file:
             self.hint.setText("Next: choose the part of the video to keep.")
         else:
             self.hint.setText("Recording starts automatically after Next.")
 
+    def update_settings(self):
+        enabled = self.exercise.currentData() == "squat"
+        self.target.setEnabled(enabled)
+        self.threshold.setEnabled(enabled)
+
     def cancel(self):
         self.state.begin_registration()
         self.navigate(Page.DOCTOR)
 
     def confirm(self):
-        self.state.registration.name = self.name.text().strip()
+        draft = self.state.registration
+        draft.name = self.name.text().strip()
+        draft.exercise = self.exercise.currentData()
+        draft.target_reps = self.target.value()
+        draft.dtw_threshold = self.threshold.value()
         if self.state.registration.from_file:
             self.navigate(Page.CLIPPING)
         else:
