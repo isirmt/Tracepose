@@ -1,6 +1,6 @@
 # 患者モードでの1回ごとのDTW評価
 
-Phase 1 で [距離計算](../src/core/dtw.py) と [単体テスト](../tests/test_dtw.py) を実装した。患者画面との統合は設計段階。Online DTW、動作途中の進捗推定は対象外。進捗バーは完了回数を示す。
+Phase 1 で [距離計算](../src/core/dtw.py) と [単体テスト](../tests/test_dtw.py) を実装した。Phase 2 の [録画比較の手順と実測結果](dtw-recordings.md) を参照。患者画面との統合は設計段階。Online DTW、動作途中の進捗推定は対象外。進捗バーは完了回数を示す。
 
 ## 1. 既存機能との接続点
 
