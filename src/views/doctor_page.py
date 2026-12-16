@@ -34,4 +34,7 @@ class DoctorPage(QWidget):
         back.clicked.connect(lambda: navigate(Page.HOME))
         controls = QHBoxLayout()
         controls.addWidget(back)
+        demo = QPushButton("demonstration video")
+        demo.clicked.connect(lambda: navigate(Page.DEMO_VIDEO))
+        controls.addWidget(demo)
         layout.addLayout(controls)

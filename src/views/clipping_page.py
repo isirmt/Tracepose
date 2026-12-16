@@ -108,7 +108,7 @@ class ClippingPage(QWidget):
 
     def retake(self):
         self.state.registration.recording = None
-        self.navigate(Page.ROUTINE_NAME)
+        self.navigate(Page.REGISTER_CAMERA)
 
     def hideEvent(self, event):
         self.player.stop()
