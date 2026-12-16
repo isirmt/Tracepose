@@ -158,11 +158,13 @@ def video_results(path, detector):
         video.release()
 
 
-def extract_sequence(path):
+def extract_sequence(path, *, cancelled=None):
     builder = SequenceBuilder()
     sources = set()
     with video_detector() as detector:
         for timestamp, result, source in video_results(path, detector):
+            if cancelled is not None and cancelled():
+                raise InterruptedError("Skeleton extraction cancelled")
             builder.append(timestamp, result)
             sources.add(source)
     return builder.finish("+".join(sorted(sources)))
