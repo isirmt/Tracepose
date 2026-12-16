@@ -38,6 +38,9 @@ class ClippingPage(QWidget):
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.process_error)
         self.output = None
+        self.reps = []  # (start_ms, end_ms) of each marked repetition
+        self.saved = 0  # how many of them are already saved
+        self.touched = False  # sliders moved since the last "Next"
         self.player = QMediaPlayer(self)
         video = QVideoWidget()
         self.player.setVideoOutput(video)
@@ -68,11 +71,14 @@ class ClippingPage(QWidget):
         self.back.clicked.connect(self.retake)
         self.preview = QPushButton("Play selection")
         self.preview.clicked.connect(self.play)
-        self.save = QPushButton("Save")
+        self.next = QPushButton("Next")
+        self.next.clicked.connect(self.next_rep)
+        self.save = QPushButton("Finish")
         self.save.clicked.connect(self.submit)
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)
         buttons.addStretch()
+        buttons.addWidget(self.next)
         buttons.addWidget(self.save)
         layout.addLayout(buttons)
 
@@ -80,14 +86,16 @@ class ClippingPage(QWidget):
         super().showEvent(event)
         draft = self.state.registration
         self.title.setText(draft.name)
+        self.back.setText("Back" if draft.from_file else "Retake")
         self.times.clear()
+        self.reps, self.saved = [], 0
         self.message.setText("Loading recording…")
         self.controls(False)
         self.player.setSource(QUrl.fromLocalFile(str(draft.recording)))
         self.player.pause()
 
     def controls(self, enabled):
-        for widget in (self.start, self.end, self.save, self.preview):
+        for widget in (self.start, self.end, self.save, self.preview, self.next):
             widget.setEnabled(enabled)
         self.back.setEnabled(self.output is None)
 
@@ -112,11 +120,26 @@ class ClippingPage(QWidget):
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.start.value(), self.end.value()
         valid = draft.start_ms < draft.end_ms
+        self.touched = True
         self.save.setEnabled(valid)
+        self.next.setEnabled(valid)
         self.preview.setEnabled(valid)
-        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s")
+        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
+                           f"    Marking rep {len(self.reps) + 1}")
         self.message.setText("" if valid else "End must be after start.")
         self.player.setPosition(draft.end_ms if self.sender() is self.end else draft.start_ms)
+
+    def next_rep(self):
+        end = self.end.value()
+        self.reps.append((self.start.value(), end))
+        self.start.setValue(end)  # the next rep usually begins where this one ended
+        self.end.setValue(self.end.maximum())
+        self.adjust()
+        self.touched = False
+        self.next.setEnabled(False)
+        self.save.setEnabled(True)
+        self.message.setText(f"{len(self.reps)} rep(s) marked. Move Start or End to mark "
+                             "the next one, or click Finish.")
 
     def play(self):
         self.player.setPosition(self.start.value())
@@ -127,7 +150,8 @@ class ClippingPage(QWidget):
             self.player.pause()
 
     def retake(self):
-        self.state.registration.recording = None
+        if not self.state.registration.from_file:
+            self.state.registration.recording = None
         self.navigate(Page.ROUTINE_NAME)
 
     def hideEvent(self, event):
@@ -136,11 +160,21 @@ class ClippingPage(QWidget):
         super().hideEvent(event)
 
     def submit(self):
+        # include the selection on screen, unless it was left untouched after "Next"
+        if self.touched or not self.reps:
+            draft = self.state.registration
+            self.reps.append((draft.start_ms, draft.end_ms))
+            self.touched = False
+        self.export_next()
+
+    def export_next(self):
         self.player.pause()
+        draft = self.state.registration
+        draft.start_ms, draft.end_ms = self.reps[self.saved]
         try:
             self.output = self.state.new_clip_path()
             self.controls(False)
-            self.message.setText("Saving…")
+            self.message.setText(f"Saving rep {self.saved + 1} of {len(self.reps)}…")
             export_clip(self.process, self.state.registration, self.output)
         except (OSError, RuntimeError) as error:
             self.fail(str(error))
@@ -162,13 +196,23 @@ class ClippingPage(QWidget):
         template = self.worker.template
         self.worker.deleteLater()
         self.worker = None
+        draft = self.state.registration
+        name = draft.name
+        draft.name = f"{name} (Rep: {self.saved + 1})"
         try:
             self.state.publish(self.output, template)
         except (OSError, ValueError) as error:
+            draft.name = name
             self.fail(str(error))
             return
+        draft.name = name
         self.output = None
-        self.navigate(Page.DOCTOR)
+        self.saved += 1
+        if self.saved < len(self.reps):
+            self.state.registration = draft  # publish() cleared it; keep it for the next rep
+            self.export_next()
+        else:
+            self.navigate(Page.DOCTOR)
 
     def fail(self, message):
         if self.output:
