@@ -1,27 +1,27 @@
-"""ホーム画面。"""
-
+"""Home screen."""
 from collections.abc import Callable
-
-from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
-
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 from models.app_state import AppState
 from ui.routes import Page
-
 
 class HomePage(QWidget):
     def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
         super().__init__()
+        self.setObjectName("styledPage")
         self.state = state
-        self.navigate = navigate
-
         patient_button = QPushButton("Try a routine")
-        patient_button.clicked.connect(lambda: self.navigate(Page.PATIENT))
+        patient_button.setObjectName("primaryButton")
+        patient_button.setMinimumSize(240, 80)
+        patient_button.clicked.connect(lambda: navigate(Page.PATIENT))
         doctor_button = QPushButton("for doctor")
-        doctor_button.clicked.connect(lambda: self.navigate(Page.DOCTOR))
-
+        doctor_button.clicked.connect(lambda: navigate(Page.DOCTOR))
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Home"))
-        layout.addWidget(patient_button)
-        layout.addWidget(doctor_button)
+        layout.setContentsMargins(40, 40, 40, 40)
         layout.addStretch()
-
+        layout.addWidget(patient_button, alignment=Qt.AlignmentFlag.AlignCenter)
+        layout.addStretch()
+        bottom = QHBoxLayout()
+        bottom.addStretch()
+        bottom.addWidget(doctor_button)
+        layout.addLayout(bottom)
