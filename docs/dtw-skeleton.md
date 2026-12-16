@@ -1,5 +1,7 @@
 # DTW用の骨格時系列
 
+患者側での利用方法は [1回ごとのDTW評価の設計案](dtw-design.md) を参照。
+
 ## 保存と互換性
 
 医師画面の Save で、切り出した MP4 をバックグラウンドで再解析する。録画中のプレビューでは推論待ちのフレームが抜けるため、保存用の入力には使わない。処理中は保存画面で待機する。動画の長さに応じて保存に時間がかかる。
@@ -14,6 +16,7 @@
 リポジトリ直下の Python から実行する例。アプリ内で src がインポートパスの場合は core.pose_sequence から読み込む。
 
 ```python
+from src.core.dtw import calculate_dtw
 from src.core.pose_sequence import PoseSequence, extract_sequence
 
 reference = PoseSequence.load(template_path)
@@ -22,13 +25,14 @@ joints = [23, 25, 27]  # 本人の左腰・左膝・左足首
 x = reference.features(joints, rate_hz=30)
 y = patient.features(joints, rate_hz=30)
 # x.shape == (T1, 9), y.shape == (T2, 9)
+distance = calculate_dtw(x, y)  # 小さいほど動きが似ている
 ```
 
 両動画は比較したい動作区間に切り出しておく。各行は指定順に x, y, z を並べた float32。rate_hz を省略すると取得時刻を維持する。指定した場合は先頭から最終時刻以下の等間隔グリッドに線形補間する。動画ごとの長さは揃えない。
 
 features は選択した関節ごとに、先頭・末尾の欠損と連続する有効点の間隔を検査する。100 ms を超える間隔では ValueError を返す。取得自体の停止も検出するため、10 fps 未満の入力では max_gap_ms の見直しが必要。100 ms は初期設定で、評価精度を保証する値ではない。生の時系列は書き換えない。保存できたことだけでは比較可能と判断できない。
 
-ライブ取得では LivePreview.start() の後に worker.sample を SequenceBuilder.append に接続し、対象区間ごとに finish() で系列を得る。信号は推論したフレームのみ。患者画面での区間制御、反復検出、DTWの距離計算と採点は未実装。
+ライブ取得では LivePreview.start() の後に worker.sample を SequenceBuilder.append に接続し、対象区間ごとに finish() で系列を得る。信号は推論したフレームのみ。患者画面での区間制御、反復検出、距離計算の呼び出しと採点は未実装。
 
 ## ファイル形式 v1
 
