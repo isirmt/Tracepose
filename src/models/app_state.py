@@ -37,7 +37,7 @@ class Routine:
     dtw_threshold: float = DEFAULT_THRESHOLD
 
     def __post_init__(self):
-        if self.exercise not in (None, "squat", "other"):
+        if self.exercise not in (None, "squat", "other", "auto"):
             raise ValueError("Unknown exercise type")
         if type(self.target_reps) is not int or not 1 <= self.target_reps <= 100:
             raise ValueError("Target must be between 1 and 100 repetitions")
