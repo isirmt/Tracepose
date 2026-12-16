@@ -1,46 +1,59 @@
-"""Reusable camera preview with visibility-based camera management."""
+"""Patient camera and pose inference share one capture session."""
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtMultimedia import QCamera, QMediaCaptureSession, QMediaDevices
-from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+
+from ui.pose_preview import LivePreview
 
 
-class CameraPreview(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent) # type: ignore
+class CameraPreview(LivePreview):
+    sample = pyqtSignal(object, object)
+    unavailable = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
         self.camera = None
         self.capture_session = QMediaCaptureSession(self)
-        self.video = QVideoWidget()
-        self.capture_session.setVideoOutput(self.video)
-        self.camera_message = QLabel("unable to start camera...")
-        self.camera_message.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.camera_message.setWordWrap(True)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.video, 1)
-        layout.addWidget(self.camera_message)
+        self.capture_session.setVideoSink(self.sink)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         device = QMediaDevices.defaultVideoInput()
         if device.isNull():
-            self.camera_message.setText("camera not found")
+            self.status.setText("No camera found. Connect a camera and go back to retry.")
+            self.unavailable.emit()
             return
         self.camera = QCamera(device, self)
         self.camera.errorOccurred.connect(self._on_camera_error)
         self.capture_session.setCamera(self.camera)
-        self.camera_message.setText("")
+        self.start()
+        self.worker.sample.connect(self._forward)
         self.camera.start()
 
+    def _forward(self, ms, result):
+        if self.worker and self.sender() == self.worker:
+            self.sample.emit(ms, result)
+
+    def error(self, message):
+        if self.worker and self.sender() == self.worker:
+            super().error(message)
+            self.unavailable.emit()
+
     def hideEvent(self, event) -> None:
+        self._release()
+        super().hideEvent(event)
+
+    def _release(self):
         if self.camera is not None:
+            self.camera.errorOccurred.disconnect(self._on_camera_error)
             self.camera.stop()
             self.capture_session.setCamera(None)
             self.camera.deleteLater()
             self.camera = None
-        super().hideEvent(event)
+        self.shutdown()
 
     def _on_camera_error(self, error, error_string: str) -> None:
-        self.camera_message.setText(f"unable to start camera: {error_string}")
+        if self.camera and self.sender() == self.camera:
+            self._release()
+            self.status.setText(f"Unable to start camera: {error_string}")
+            self.unavailable.emit()
