@@ -6,3 +6,9 @@ QPushButton { background-color: #ffffff; color: #273849; border: 1px solid #9daa
 QPushButton:hover { background-color: #edf3f7; }
 QPushButton#primaryButton { background-color: #386f8c; color: white; border: none; font-size: 18px; font-weight: bold; }
 QPushButton#primaryButton:hover { background-color: #2b5c76; }
+QPushButton#primaryButton:disabled { background-color: #d5dfe5; color: #526673; }
+QWidget#squatPractice QListWidget::item { padding: 6px 10px; }
+QWidget#squatPractice QListWidget::item:selected { background: #dceef5; color: #164761; }
+QWidget#squatPractice QProgressBar { background: #dce5ea; border: none; border-radius: 5px; min-height: 10px; max-height: 10px; }
+QWidget#squatPractice QProgressBar::chunk { background: #17806e; border-radius: 5px; }
+QLabel#practiceSummary { background-color: #e5f3f2; color: #114f49; font-size: 16px; font-weight: bold; padding: 16px; border-radius: 8px; }
