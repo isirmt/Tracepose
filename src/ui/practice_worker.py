@@ -6,6 +6,7 @@ from queue import Queue
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from core.practice import Assessment, assess, prepare_reference
+from core.motion_tracker import MotionReference
 
 
 class PracticeWorker(QThread):
@@ -16,6 +17,7 @@ class PracticeWorker(QThread):
     def __init__(self, routine, parent):
         super().__init__(parent)
         self.routine = routine
+        self.motion = None
         self._jobs = Queue()
 
     def submit(self, number, sequence):
@@ -29,6 +31,8 @@ class PracticeWorker(QThread):
         except Exception as error:
             self.failed.emit(str(error))
             return
+        if isinstance(reference, MotionReference):
+            self.motion = reference
         self.ready.emit()
         while not self.isInterruptionRequested():
             job = self._jobs.get()

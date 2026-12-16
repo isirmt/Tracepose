@@ -1,9 +1,10 @@
-"""Offline DTW on completed squats. Rep detection is independent of comparability."""
+"""Offline DTW on completed repetitions. Detection is independent of comparability."""
 
 from dataclasses import dataclass
 
 from .compare_recordings import interval_features
 from .dtw import calculate_dtw
+from .motion_tracker import MotionReference
 from .pose_sequence import PoseSequence, extract_sequence
 
 
@@ -16,6 +17,8 @@ def prepare_reference(routine, cancelled=None):
         sequence = PoseSequence.load(path)
     else:
         sequence = extract_sequence(routine.video_path, cancelled=cancelled)
+    if routine.exercise in ("auto", "other"):
+        return MotionReference(sequence)
     return interval_features(sequence, None, SQUAT_JOINTS)
 
 
@@ -30,6 +33,11 @@ class Assessment:
 
 def assess(reference, sequence):
     try:
+        if isinstance(reference, MotionReference):
+            distance, count = reference.compare(sequence)
+            total = len(reference.joints)
+            note = f"Used {count} of {total} joints due to tracking gaps" if count < total else ""
+            return Assessment(distance, note)
         patient = interval_features(sequence, None, SQUAT_JOINTS)
     except ValueError as error:
         return Assessment(None, str(error))
