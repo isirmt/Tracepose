@@ -9,7 +9,7 @@
 ## お手本を用意する
 
 1. **for doctor → Open Video…** で `dataset/raw_videos/squats/Squat 1.mp4` を選ぶ。カメラで新しく撮影する場合は **Register a Routine** を使う。
-2. 名前を入力し、**Squat · DTW comparison** を選ぶ。**Target reps** は患者が行う回数（1〜100、既定10）。動作確認なら2回にすると短時間で確認できる。**Max DTW distance** は一致とみなす距離の上限（既定0.50）。**Other** は動画再生専用。
+2. 名前を入力し、**Squat · DTW comparison** を選ぶ。**Target reps** は患者が行う回数（1〜100、既定10）。動作確認なら2回にすると短時間で確認できる。**Max DTW distance** は一致とみなす距離の上限（既定0.50）。**Other** は医師が[動作の特徴を確認](motion-profile.md)でき、患者側では動画再生のみを行える。
 3. **Next** で進み、立位から下降し立位へ復帰する1回分を指定する。サンプルなら約2.3〜5.2秒が目安。**Play selection** で確認し、**Finish** で保存する。
 4. 切り出し画面の **Next** は別のお手本区間を追加する操作。各区間は共通の設定と別々のIDで登録される。目標回数が10回でも、お手本は1回分でよい。
 
