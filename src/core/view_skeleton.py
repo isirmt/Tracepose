@@ -156,7 +156,7 @@ def view_skeleton(npz_path=NPZ_PATH, raw_dir=RAW_DIR):
 
         video = draw_video_panel(video_frames[frame_idx], lm2d, vid_num)
         front = draw_view(pose, axis_x=0, axis_y=1, title="Front View")
-        oblique = draw_view(rotate_oblique(pose, yaw_deg=45, pitch_deg=20), axis_x=0, axis_y=1, title="Oblique View")
+        oblique = draw_view(rotate_oblique(pose, yaw_deg=60, pitch_deg=-20), axis_x=0, axis_y=1, title="Oblique View")
         side = draw_view(pose, axis_x=2, axis_y=1, title="Side View")
         combined = np.hstack([video, front, oblique, side])
 
