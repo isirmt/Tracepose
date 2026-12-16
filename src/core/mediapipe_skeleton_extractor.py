@@ -1,0 +1,133 @@
+import cv2
+import numpy as np
+import mediapipe as mp
+
+# 12 main body joints (shoulders, elbows, wrists, hips, knees, ankles)
+BODY_JOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
+LEFT_SHOULDER, RIGHT_SHOULDER = 11, 12
+LEFT_HIP, RIGHT_HIP = 23, 24
+LEFT_ANKLE, RIGHT_ANKLE = 27, 28
+
+
+def normalize_pose_3d(world_landmarks):
+    """Centers horizontally on hips, rotates to face forward, scales by torso, and pins lowest foot to floor."""
+    pts = np.array([[lm.x, lm.y, lm.z] for lm in world_landmarks], dtype=np.float32)
+
+    # 1. Center horizontally at the hip midpoint
+    hip_center = (pts[LEFT_HIP] + pts[RIGHT_HIP]) / 2.0
+    pts = pts - hip_center
+
+    # 2. Rotate around the vertical axis so the hips always face straight ahead
+    hip_vec = pts[RIGHT_HIP] - pts[LEFT_HIP]
+    angle = np.arctan2(hip_vec[2], hip_vec[0])
+    cos_a, sin_a = np.cos(angle), np.sin(angle)
+
+    rotated_x = pts[:, 0] * cos_a + pts[:, 2] * sin_a
+    rotated_z = -pts[:, 0] * sin_a + pts[:, 2] * cos_a
+    pts[:, 0] = rotated_x
+    pts[:, 2] = rotated_z
+
+    # 3. Scale by torso length so tall and short people match
+    shoulder_center = (pts[LEFT_SHOULDER] + pts[RIGHT_SHOULDER]) / 2.0
+    torso_length = np.linalg.norm(shoulder_center)
+    if torso_length < 1e-6:
+        return None
+
+    pts = pts / torso_length
+
+    # 4. Pin the lowest ankle to the floor (y = 0) so hips can move up and down
+    floor_y = max(pts[LEFT_ANKLE, 1], pts[RIGHT_ANKLE, 1])
+    pts[:, 1] -= floor_y
+
+    return pts[BODY_JOINTS]  # shape: (12, 3)
+
+def smooth_clip(clip):
+    """Averages each frame with its neighbors to calm down shaky joints."""
+    padded = np.pad(clip, ((1, 1), (0, 0), (0, 0)), mode="edge")
+    return ((padded[:-2] + padded[1:-1] + padded[2:]) / 3.0).astype(np.float32)
+
+def level_clip_tilt(clip):
+    """Fixes camera tilt using the straightest standing frame in the clip."""
+    # In our 12 saved joints: 0,1 = shoulders, 10,11 = ankles
+    shoulder_mids = (clip[:, 0] + clip[:, 1]) / 2.0
+    ankle_mids = (clip[:, 10] + clip[:, 11]) / 2.0
+
+    # Find the frame where the person is standing tallest (Y points downward)
+    heights = ankle_mids[:, 1] - shoulder_mids[:, 1]
+    tallest_idx = int(np.argmax(heights))
+
+    up_vec = shoulder_mids[tallest_idx] - ankle_mids[tallest_idx]
+    length = np.linalg.norm(up_vec)
+    if length < 1e-6:
+        return clip
+
+    # Rotate the whole clip so that standing frame points straight up (0, -1, 0)
+    v = up_vec / length
+    target = np.array([0.0, -1.0, 0.0], dtype=np.float32)
+    axis = np.cross(v, target)
+    sin_a = np.linalg.norm(axis)
+    cos_a = float(np.dot(v, target))
+
+    if sin_a > 1e-6:
+        K = np.array([
+            [0.0, -axis[2], axis[1]],
+            [axis[2], 0.0, -axis[0]],
+            [-axis[1], axis[0], 0.0],
+        ], dtype=np.float32)
+        R = np.eye(3, dtype=np.float32) + K + (K @ K) * ((1.0 - cos_a) / (sin_a ** 2))
+        clip = clip @ R.T
+
+    # Re-pin the lowest ankle to the floor (y = 0) after tilting back
+    floor_y = np.maximum(clip[:, 10, 1], clip[:, 11, 1])[:, None]
+    clip[:, :, 1] -= floor_y
+    return clip
+
+
+def extract_from_result(result):
+    """Helper for live webcam mode: returns (12, 3) normalized 3D pose or None."""
+    if not result.pose_world_landmarks:
+        return None
+    return normalize_pose_3d(result.pose_world_landmarks[0])
+
+
+def extract_from_video(video_path, model_path="models/pose_landmarker_full.task", num_frames=30):
+    """Extracts 30 evenly spaced normalized 3D skeletons from a video file."""
+    options = mp.tasks.vision.PoseLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(model_asset_path=model_path),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO,
+        num_poses=1,
+    )
+
+    cap = cv2.VideoCapture(str(video_path))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    valid_frames = []
+
+    with mp.tasks.vision.PoseLandmarker.create_from_options(options) as landmarker:
+        frame_idx = 0
+        while cap.isOpened():
+            ok, frame = cap.read()
+            if not ok:
+                break
+
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+            ts_ms = int((frame_idx / fps) * 1000)
+
+            result = landmarker.detect_for_video(mp_image, ts_ms)
+            pose_3d = extract_from_result(result)
+
+            # Skip frames where MediaPipe could not detect a person
+            if pose_3d is not None:
+                valid_frames.append(pose_3d)
+
+            frame_idx += 1
+
+    cap.release()
+
+    if len(valid_frames) < 5:
+        return None
+
+# Pick 30 evenly spaced frames
+    indices = np.linspace(0, len(valid_frames) - 1, num_frames).astype(int)
+    clip = np.array(valid_frames, dtype=np.float32)[indices]
+    return level_clip_tilt(smooth_clip(clip))  # shape: (30, 12, 3)

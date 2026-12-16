@@ -1,2 +1,8 @@
 PyQt6>=6.6
+
+mediapipe
+
+opencv-python
+
+numpy
 imageio-ffmpeg>=0.6
