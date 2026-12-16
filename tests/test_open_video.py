@@ -1,0 +1,100 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import cv2
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QPushButton
+
+from models.app_state import AppState
+from ui.main_window import MainWindow
+from ui.routes import Page
+
+VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
+
+
+def video_seconds(path):
+    capture = cv2.VideoCapture(str(path))
+    seconds = capture.get(cv2.CAP_PROP_FRAME_COUNT) / capture.get(cv2.CAP_PROP_FPS)
+    capture.release()
+    return seconds
+
+
+class OpenVideoFlow(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def wait_until(self, condition, tries=400):
+        for _ in range(tries):
+            if condition():
+                return
+            QTest.qWait(50)
+        self.fail("timed out")
+
+    def test_register_from_file(self):
+        with TemporaryDirectory() as folder:
+            state = AppState(Path(folder))
+            window = MainWindow(state)
+            window.show()
+            doctor, name, clip = (window.pages[p] for p in (Page.DOCTOR, Page.ROUTINE_NAME, Page.CLIPPING))
+            click = lambda page, text: next(b for b in page.findChildren(QPushButton) if b.text() == text).click()
+            size = VIDEO.stat().st_size
+
+            window.navigate(Page.DOCTOR)
+            with patch("views.doctor_page.QFileDialog.getOpenFileName", return_value=(str(VIDEO), "")):
+                click(doctor, "Open Video…")
+            self.assertIs(window.stack.currentWidget(), name)
+            name.name.setText("  Squat copy ")
+            click(name, "Next")
+            self.assertIs(window.stack.currentWidget(), clip)  # trimming page, not the camera
+            self.assertEqual(clip.back.text(), "Back")
+            self.wait_until(lambda: clip.start.maximum() > 0)
+
+            click(clip, "Back")                                 # going back keeps the video
+            self.assertIs(window.stack.currentWidget(), name)
+            click(name, "Next")
+            self.assertIs(window.stack.currentWidget(), clip)
+            self.wait_until(lambda: clip.start.maximum() > 0)
+
+            total = clip.start.maximum()
+            clip.end.setValue(total // 2)
+            click(clip, "Finish")
+            self.wait_until(lambda: window.stack.currentWidget() is doctor)
+
+            self.assertEqual([r.name for r in state.routines], ["Squat copy (Rep: 1)"])
+            self.assertEqual(doctor.items.count(), 1)
+            saved = video_seconds(state.routines[0].video_path)
+            self.assertAlmostEqual(saved, total / 2000, delta=0.6)
+            self.assertEqual(VIDEO.stat().st_size, size)         # the original is untouched
+            self.assertFalse(state.registration.from_file)
+
+    def test_several_reps(self):
+        with TemporaryDirectory() as folder:
+            state = AppState(Path(folder))
+            window = MainWindow(state)
+            window.show()
+            state.registration.name = "Squat"
+            state.registration.recording = VIDEO
+            state.registration.from_file = True
+            window.navigate(Page.CLIPPING)
+            clip = window.pages[Page.CLIPPING]
+            self.wait_until(lambda: clip.save.isEnabled())
+
+            clip.end.setValue(2000)
+            clip.next.click()
+            self.assertEqual(clip.start.value(), 2000)  # starts where rep 1 ended
+            self.assertFalse(clip.next.isEnabled())
+            clip.end.setValue(4000)
+            clip.next.click()
+            clip.save.click()  # "Finish": the untouched rest is not saved
+            self.wait_until(lambda: window.stack.currentWidget() is window.pages[Page.DOCTOR], 1200)
+
+            self.assertEqual(sorted(r.name for r in state.routines), ["Squat (Rep: 1)", "Squat (Rep: 2)"])
+            for routine in state.routines:
+                self.assertAlmostEqual(video_seconds(routine.video_path), 2, delta=0.3)
+
+
+if __name__ == "__main__":
+    unittest.main()

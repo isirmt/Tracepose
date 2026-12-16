@@ -42,10 +42,6 @@ def normalize_pose_3d(world_landmarks):
 
     return pts[BODY_JOINTS]  # shape: (12, 3)
 
-def smooth_clip(clip):
-    """Averages each frame with its neighbors to calm down shaky joints."""
-    padded = np.pad(clip, ((1, 1), (0, 0), (0, 0)), mode="edge")
-    return ((padded[:-2] + padded[1:-1] + padded[2:]) / 3.0).astype(np.float32)
 
 def level_clip_tilt(clip):
     """Fixes camera tilt using the straightest standing frame in the clip."""
@@ -129,37 +125,56 @@ def detect_rgb(detector, rgb, timestamp):
     return detector.detect_for_video(image, timestamp)
 
 
-def extract_from_video(video_path, model_path=MODEL, num_frames=30):
-    """Extract evenly spaced normalized 3D skeletons from a video file."""
+def extract_from_video(video_path, model_path=MODEL, num_frames=None, return_metadata=False):
+    """Extract normalized 3D skeletons from a video file."""
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+
     valid_frames = []
+    valid_frame_nums = []
+    valid_2d = []
+    frame_idx = 0
+    last_ts = -1
 
     with video_detector(model_path) as landmarker:
-        frame_idx = 0
         while cap.isOpened():
             ok, frame = cap.read()
             if not ok:
                 break
 
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            ts_ms = int((frame_idx / fps) * 1000)
+            ts_ms = max(last_ts + 1, int((frame_idx / fps) * 1000))
+            last_ts = ts_ms
 
             result = detect_rgb(landmarker, rgb, ts_ms)
             pose_3d = extract_from_result(result)
-
-            # Skip frames where MediaPipe could not detect a person
-            if pose_3d is not None:
+            if pose_3d is not None and result.pose_landmarks:
+                lm2d = result.pose_landmarks[0]
+                pts_2d = np.array([[lm2d[i].x, lm2d[i].y] for i in BODY_JOINTS], dtype=np.float32)
                 valid_frames.append(pose_3d)
+                valid_frame_nums.append(frame_idx)
+                valid_2d.append(pts_2d)
 
             frame_idx += 1
 
     cap.release()
 
-    if len(valid_frames) < 5:
-        return None
+    if not valid_frames:
+        return (None, None, None) if return_metadata else None
 
-    # Fixed-length output for the existing dataset viewer.
-    indices = np.linspace(0, len(valid_frames) - 1, num_frames).astype(int)
-    clip = np.array(valid_frames, dtype=np.float32)[indices]
-    return level_clip_tilt(smooth_clip(clip))  # shape: (num_frames, 12, 3)
+    if num_frames is None:
+        clip = np.array(valid_frames, dtype=np.float32)
+        frame_indices = np.array(valid_frame_nums, dtype=np.int32)
+        landmarks_2d = np.array(valid_2d, dtype=np.float32)
+    else:
+        indices = np.linspace(0, len(valid_frames) - 1, num_frames).astype(int)
+        clip = np.array(valid_frames, dtype=np.float32)[indices]
+        frame_indices = np.array(valid_frame_nums, dtype=np.int32)[indices]
+        landmarks_2d = np.array(valid_2d, dtype=np.float32)[indices]
+
+    # clip = level_clip_tilt(clip)
+
+    if return_metadata:
+        return clip, frame_indices, landmarks_2d
+
+    return clip

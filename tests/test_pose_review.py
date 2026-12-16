@@ -13,6 +13,7 @@ from models.app_state import AppState, Routine
 from core.pose_sequence import PoseSequence, SequenceBuilder
 from views.clipping_page import ClippingPage
 from ui.pose_preview import LivePreview, ReviewDialog
+from ui.routes import Page
 from views.doctor_page import DoctorPage
 
 VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
@@ -88,16 +89,19 @@ class PoseReviewTest(unittest.TestCase):
     def test_open_video(self):
         with TemporaryDirectory() as folder:
             state = AppState(Path(folder))
-            doctor = DoctorPage(state, self.fail)
-            with patch("views.doctor_page.QFileDialog.getOpenFileName") as choose, \
-                    patch.object(doctor, "review") as review:
+            moves = []
+            doctor = DoctorPage(state, moves.append)
+            with patch("views.doctor_page.QFileDialog.getOpenFileName") as choose:
                 choose.return_value = ("", "")
                 doctor.open_video()
-                review.assert_not_called()
+                self.assertEqual(moves, [])
                 choose.return_value = (str(VIDEO), "Video files")
                 doctor.open_video()
-                review.assert_called_once_with(VIDEO)
-                self.assertEqual(doctor.video_directory, str(VIDEO.parent))
+            # same first step as "Register a Routine": ask for the name next
+            self.assertEqual(moves, [Page.ROUTINE_NAME])
+            self.assertEqual(state.registration.recording, VIDEO)
+            self.assertTrue(state.registration.from_file)
+            self.assertEqual(doctor.video_directory, str(VIDEO.parent))
             self.assertFalse(state.routines)
             self.assertEqual(list(Path(folder).iterdir()), [])
 
