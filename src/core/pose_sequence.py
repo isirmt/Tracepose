@@ -164,11 +164,16 @@ class SequenceBuilder:
             raise ValueError("No decoded frames")
         pose, confidence = map(np.stack, zip(*self.frames))
         times = np.array(self.times, dtype=np.int64)
+        local = None
+        if self.partials:
+            local = relative_vectors(pose)
+            for index, vectors in self.partials.items():
+                local[index] = vectors
         return PoseSequence(times - times[0], pose, confidence, np.isfinite(pose).all(axis=2),
-                            dict(SCHEMA, time_source=time_source))
+                            dict(SCHEMA, time_source=time_source), local)
 
 
-def video_results(path, detector):
+def video_results(path, detector, *, stride=1, max_width=None):
     """Yield the same decoding and detector timestamps for Review and export."""
     video = cv2.VideoCapture(str(path))
     try:
@@ -185,6 +190,12 @@ def video_results(path, detector):
                 if not index:
                     raise ValueError("Cannot decode video")
                 return
+            if index % stride:
+                index += 1
+                continue
+            if max_width and frame.shape[1] > max_width:
+                height = round(frame.shape[0] * max_width / frame.shape[1])
+                frame = cv2.resize(frame, (max_width, height), interpolation=cv2.INTER_AREA)
             pts = video.get(cv2.CAP_PROP_POS_MSEC)
             if index == 0 and np.isfinite(pts) and pts >= 0:
                 first = pts
