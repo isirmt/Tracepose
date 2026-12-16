@@ -100,13 +100,23 @@ def video_detector(model_path=MODEL):
     return mp.tasks.vision.PoseLandmarker.create_from_options(options)
 
 
+MIN_CONFIDENCE = 0.5
+
+
+def joint_confidence(point):
+    values = (point.visibility, point.presence)
+    if any(v is None or not np.isfinite(v) for v in values):
+        return 0.0
+    return min(values)
+
+
 def image_joints(result):
     """Keep anatomical indices but suppress unreliable or off-screen endpoints."""
     if not result.pose_landmarks:
         return {}
     landmarks = result.pose_landmarks[0]
     return {i: (pt.x, pt.y) for i in BODY_JOINTS
-            if (pt := landmarks[i]).visibility >= 0.5 and pt.presence >= 0.5
+            if joint_confidence(pt := landmarks[i]) >= MIN_CONFIDENCE
             and 0 <= pt.x < 1 and 0 <= pt.y < 1}
 
 
