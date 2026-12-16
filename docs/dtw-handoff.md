@@ -1,7 +1,7 @@
 # Skeleton extraction → DTW
 **Team handoff · feature/skeleton-detection**
 
-The skeleton module prepares the motion data. The next task is to implement one function in `src/core/dtw.py` that compares a reference movement with a patient movement.
+The skeleton module prepares the motion data. [calculate_dtw](../src/core/dtw.py) compares one reference repetition with one patient repetition.
 
 ```python
 def calculate_dtw(reference: np.ndarray, patient: np.ndarray) -> float:
@@ -24,15 +24,22 @@ For joint IDs `[23, 25, 27]`, each row contains **left hip XYZ, left knee XYZ, l
 From the repository root, run `.\.venv\Scripts\python.exe` in PowerShell and paste this Python code.
 
 ```python
+from src.core.dtw import calculate_dtw
 from src.core.pose_sequence import PoseSequence, extract_sequence
 
 clip = extract_sequence("dataset/raw_videos/squats/Squat 1.mp4")
 joints = [23, 25, 27]  # Left hip, knee, ankle
 X = clip.features(joints, rate_hz=30)
 print(X.shape, X.dtype)  # 9 columns, float32
+print(calculate_dtw(X, X))  # 0.0
 ```
 
-Once DTW is implemented, compare X with itself first. The distance should be zero or very close to zero. Then test the same movement at different speeds.
+To check the distance calculation without a camera or video, run the [unit tests](../tests/test_dtw.py) from PowerShell at the repository root.
+
+```powershell
+$env:PYTHONPATH = 'src'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_dtw.py -v
+```
 
 ## Use real recordings
 
@@ -43,12 +50,13 @@ reference = PoseSequence.load("dataset/routine-xxxx.template")
 patient = extract_sequence("patient.mp4")
 X = reference.features(joints, rate_hz=30)
 Y = patient.features(joints, rate_hz=30)
+print(calculate_dtw(X, Y))
 ```
 
 - **Joint IDs (left/right)** — shoulders 11/12, elbows 13/14, wrists 15/16, hips 23/24, knees 25/26, ankles 27/28.
 - **Missing data** — features() interpolates short gaps. It raises ValueError for missing endpoints or gaps over 100 ms by default. Skip scoring and report the issue. Never fill missing coordinates with zeros.
 - **Video only** — if no template exists, use extract_sequence() on the saved MP4. Both shoulders, hips and ankles must be visible for normalization.
 
-## Suggested first implementation
+## Interpreting the result
 
-Use one shared alignment path for all selected joints. Compute Euclidean distance between frame vectors and divide the accumulated cost by the path length. Return a distance where lower means more similar. Confirm the joint selection and scoring thresholds with the team before turning distances into scores.
+All selected joints share one alignment path. The function minimizes total Euclidean distance between paired frames, preferring shorter paths on ties. It divides the resulting cost by the number of frame pairs. Lower values mean more similar movements. Confirm the joint selection and thresholds with the team before turning distances into scores.
