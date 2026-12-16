@@ -7,3 +7,4 @@ venv/
 /routine-*.template
 /routine-*.tmp
 /dataset/
+/uploads
