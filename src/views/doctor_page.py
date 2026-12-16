@@ -37,16 +37,11 @@ class DoctorPage(QWidget):
         )
         open_video = QPushButton("Open Video…")
         open_video.setShortcut(QKeySequence.StandardKey.Open)
-        open_video.setToolTip("Analyze a local video without registering it (Ctrl+O)")
+        open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
         actions.addWidget(open_video)
         actions.addStretch()
-        controls = QHBoxLayout()
-        controls.addWidget(back)
-        demo = QPushButton("demonstration video")
-        demo.clicked.connect(lambda: navigate(Page.DEMO_VIDEO))
-        controls.addWidget(demo)
-        actions.addLayout(controls)
+        actions.addWidget(back)
         layout.addLayout(actions, 2)
         column = QVBoxLayout()
         self.heading = QLabel()
@@ -73,7 +68,11 @@ class DoctorPage(QWidget):
         if filename:
             path = Path(filename)
             self.video_directory = str(path.parent)
-            self.review(path)
+            # same steps as "Register a Routine", but the video comes from a file
+            self.state.begin_registration()
+            self.state.registration.recording = path
+            self.state.registration.from_file = True
+            self.navigate(Page.ROUTINE_NAME)
 
     def refresh(self):
         self.items.clear()
@@ -126,8 +125,8 @@ class RoutineNamePage(QWidget):
         self.name.setPlaceholderText("e.g. Knee Raise")
         self.name.setFixedWidth(360)
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(QLabel("Recording starts automatically after Next."),
-                         alignment=Qt.AlignmentFlag.AlignCenter)
+        self.hint = QLabel()
+        layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = QPushButton("Next")
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
@@ -143,6 +142,10 @@ class RoutineNamePage(QWidget):
         super().showEvent(event)
         self.name.setText(self.state.registration.name)
         self.name.setFocus()
+        if self.state.registration.from_file:
+            self.hint.setText("Next: choose the part of the video to keep.")
+        else:
+            self.hint.setText("Recording starts automatically after Next.")
 
     def cancel(self):
         self.state.begin_registration()
@@ -150,4 +153,7 @@ class RoutineNamePage(QWidget):
 
     def confirm(self):
         self.state.registration.name = self.name.text().strip()
-        self.navigate(Page.REGISTER_CAMERA)
+        if self.state.registration.from_file:
+            self.navigate(Page.CLIPPING)
+        else:
+            self.navigate(Page.REGISTER_CAMERA)
