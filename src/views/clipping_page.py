@@ -24,7 +24,7 @@ class TemplateWorker(QThread):
     def run(self):
         try:
             sequence = extract_sequence(self.path)
-            if sequence.valid.any():
+            if sequence.valid.any() or sequence.local_vectors is not None:
                 try:
                     sequence.metadata["motion_profile"] = extract_motion_profile(sequence)
                 except Exception:
