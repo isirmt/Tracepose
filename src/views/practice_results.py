@@ -45,14 +45,14 @@ class PracticeResults(QWidget):
         buttons.addWidget(self.retry)
         layout.addLayout(buttons)
 
-    def display(self, routine, results):
+    def display(self, routine, results, target_reps):
         threshold = routine.dtw_threshold
         summary = summarize(results, threshold)
-        status = "Target reached" if len(results) == routine.target_reps else "Ended early"
+        status = "Target reached" if len(results) == target_reps else "Ended early"
         self.title.setText(f"{status}  ·  {routine.name}")
         rate = "—" if summary.rate is None else f"{summary.rate:.0%}"
         self.summary.setText(
-            f"Completed  {len(results)} / {routine.target_reps}     Match rate  {rate}\n"
+            f"Completed  {len(results)} / {target_reps}     Match rate  {rate}\n"
             f"Matched  {summary.matched}     Above limit  {summary.missed}     "
             f"Not evaluated  {summary.unavailable}"
         )

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from core.motion_profile import JOINT_NAMES
@@ -35,7 +35,7 @@ class PatientPage(QWidget):
         self.stack.addWidget(self.practice)
         self.stack.addWidget(self.results)
         self.results.choose.clicked.connect(self.clear_selection)
-        self.results.retry.clicked.connect(self.select_routine)
+        self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 16, 24, 16)
@@ -58,6 +58,15 @@ class PatientPage(QWidget):
         self.items.setMaximumHeight(68)
         self.items.itemSelectionChanged.connect(self.select_routine)
         choices.addWidget(self.items, 1)
+        self.target_label = QLabel("Target reps")
+        self.target = QSpinBox()
+        self.target.setRange(1, 100)
+        self.target.setMinimumHeight(36)
+        self.target.setAccessibleName("Target reps")
+        self.target_label.setBuddy(self.target)
+        self.target.valueChanged.connect(self.update_count)
+        choices.addWidget(self.target_label)
+        choices.addWidget(self.target)
         self.free = QPushButton("Free count")
         self.free.clicked.connect(self.clear_selection)
         choices.addWidget(self.free)
@@ -128,7 +137,7 @@ class PatientPage(QWidget):
         if worker:
             worker.shutdown()
 
-    def select_routine(self):
+    def select_routine(self, retry_target=None):
         self.release_worker()
         self.tracker = None
         self.completed = 0
@@ -147,6 +156,12 @@ class PatientPage(QWidget):
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
         self.routine = next((r for r in self.state.routines if r.routine_id == routine_id), None)
         self.demo.select(self.routine)
+        self.target_label.setVisible(self.routine is not None)
+        self.target.setVisible(self.routine is not None)
+        self.target.setEnabled(True)
+        if self.routine:
+            # The saved value only seeds this session. Never edit the shared routine.
+            self.target.setValue(self.routine.target_reps if retry_target is None else retry_target)
         self.progress.setVisible(self.routine is not None and self.routine.exercise != "other")
         self.update_count()
         if self.routine is None:
@@ -204,7 +219,7 @@ class PatientPage(QWidget):
 
     def update_count(self):
         if self.routine:
-            target = self.routine.target_reps
+            target = self.target.value()
             self.progress.setRange(0, target)
             self.progress.setValue(self.completed)
             self.count.setText("" if self.progress.isHidden() else f"{self.completed} / {target} reps")
@@ -231,6 +246,7 @@ class PatientPage(QWidget):
             self.update_count()
         self.phase = "running"
         self.items.setEnabled(False)
+        self.target.setEnabled(False)
         self.free.setEnabled(False)
         motion = self.worker.motion if self.worker else None
         self.tracker = MotionTracker(motion) if motion else SquatTracker()
@@ -270,7 +286,7 @@ class PatientPage(QWidget):
         if self.routine:
             self.feedback.setText(f"Comparing rep {self.completed}…")
             self.worker.submit(self.completed, sequence)
-            if self.completed == self.routine.target_reps:
+            if self.completed == self.target.value():
                 self.finish()
 
     def scored(self, number, result):
@@ -298,7 +314,7 @@ class PatientPage(QWidget):
             return
         self.phase = "results"
         ordered = [self.assessments[i] for i in range(1, self.completed + 1)]
-        self.results.display(self.routine, ordered)
+        self.results.display(self.routine, ordered, self.target.value())
         self.release_worker()
         self.camera_ready = False
         self.stack.setCurrentWidget(self.results)
