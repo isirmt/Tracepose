@@ -1,14 +1,14 @@
 # お手本1周期から反復を検出する
 
-**Auto · learn from demo** は、医師が指定した1周期から主に動く関節、変位の方向と大きさ、通過する姿勢の順序を求める。運動名やファイル名は使わない。患者が一連の姿勢を経て開始姿勢に戻ると1回と数え、確定した区間をDTWで比較する。
+新規登録に使う自動検出（Auto）は、医師が指定した1周期から主に動く関節、変位の方向と大きさ、通過する姿勢の順序を求める。運動名やファイル名は使わない。患者が一連の姿勢を経て開始姿勢に戻ると1回と数え、確定した区間をDTWで比較する。
 
 ## 操作手順
 
 1. プロジェクト直下で `.\.venv\Scripts\python.exe src/app.py` を実行する。
-2. **for doctor → Register a Routine** で撮影するか、**Open Video…** から動画を選ぶ。**Auto · learn from demo** を選択し、目標回数とDTW距離の上限を設定する。
+2. **for doctor → Register a Routine** で撮影するか、**Open Video…** から動画を選ぶ。**Enter Routine Name** で運動名だけを入力し、**Next** を押す。
 3. 開始姿勢から動いて同じ姿勢に戻る1周期を切り出す。前後に短い静止区間を残し、**Finish** で保存する。左右で1セットの場合は両側を同じクリップに含める。**Next** で分けると各区間が別の演習になる。
 4. **Review** で時刻と **Active joints** を確認する。LとRは本人の左右を示す。**Show turning pose** または **Next key pose** で各姿勢に移動できる。意図した関節や左右の一方が欠けている場合は、両側が見える角度から撮り直すか区間を調整する。
-5. **Try a routine** から演習を選ぶ。旧 **Other** では **Learn movement from this demo** を押す。**Start practice** を押して開始姿勢を保ち、準備完了後に動く。**Either side first** の表示があれば左右どちらから始めてもよい。途中で **Pause** を押すと未完了の1回は破棄される。
+5. **Try a routine** から演習を選び、**Target reps** で今回の目標回数を指定する。旧 **Other** では **Learn movement from this demo** を押す。**Start practice** を押して開始姿勢を保ち、準備完了後に動く。**Either side first** の表示があれば左右どちらから始めてもよい。途中で **Pause** を押すと未完了の1回は破棄される。
 6. 目標到達か **Finish early** で[結果画面](patient-practice.md)へ進む。隠れた関節を除いて比較した場合は **Details** に使用数が出る。
 
 ## 特徴抽出とカウント
