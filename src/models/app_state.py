@@ -20,7 +20,7 @@ class Registration:
     start_ms: int = 0
     end_ms: int = 0
     live_counts: tuple[int, int, int, int] | None = None
-    exercise: str = "squat"
+    exercise: str = "auto"
     target_reps: int = DEFAULT_REPS
     dtw_threshold: float = DEFAULT_THRESHOLD
 

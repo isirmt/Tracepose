@@ -5,8 +5,7 @@ from PyQt6.QtCore import QStandardPaths, Qt
 from PyQt6.QtGui import QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QComboBox, QDoubleSpinBox, QFormLayout, QMessageBox, QPushButton, QSpinBox,
-    QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
 from models.app_state import AppState
@@ -123,28 +122,9 @@ class RoutineNamePage(QWidget):
         layout.addStretch()
         layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
         self.name = QLineEdit()
-        self.name.setPlaceholderText("e.g. Squat")
+        self.name.setPlaceholderText("e.g. Knee Raise")
         self.name.setFixedWidth(360)
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
-        settings = QWidget()
-        settings.setFixedWidth(384)
-        form = QFormLayout(settings)
-        self.exercise = QComboBox()
-        self.exercise.addItem("Squat · DTW comparison", "squat")
-        self.exercise.addItem("Auto · learn from demo", "auto")
-        self.target = QSpinBox()
-        self.target.setRange(1, 100)
-        self.threshold = QDoubleSpinBox()
-        self.threshold.setRange(0.01, 10.0)
-        self.threshold.setSingleStep(0.05)
-        form.addRow("Exercise", self.exercise)
-        form.addRow("Target reps", self.target)
-        form.addRow("Max DTW distance", self.threshold)
-        self.note = QLabel()
-        self.note.setWordWrap(True)
-        form.addRow(self.note)
-        self.exercise.currentIndexChanged.connect(self.update_settings)
-        layout.addWidget(settings, alignment=Qt.AlignmentFlag.AlignCenter)
         self.hint = QLabel()
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = QPushButton("Next")
@@ -160,37 +140,19 @@ class RoutineNamePage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        draft = self.state.registration
-        self.name.setText(draft.name)
-        self.exercise.setCurrentIndex(self.exercise.findData(draft.exercise))
-        self.target.setValue(draft.target_reps)
-        self.threshold.setValue(draft.dtw_threshold)
-        self.update_settings()
+        self.name.setText(self.state.registration.name)
         self.name.setFocus()
         if self.state.registration.from_file:
             self.hint.setText("Next: choose the part of the video to keep.")
         else:
             self.hint.setText("Recording starts automatically after Next.")
 
-    def update_settings(self):
-        if self.exercise.currentData() == "squat":
-            self.note.setText("Use one complete squat per clip. A lower distance is a closer match. "
-                              "The default is experimental.")
-        else:
-            self.note.setText("Clip one complete cycle from rest back to the same pose. Include "
-                              "both sides for alternating movements. Check the detected poses in "
-                              "Review. The DTW threshold is experimental.")
-
     def cancel(self):
         self.state.begin_registration()
         self.navigate(Page.DOCTOR)
 
     def confirm(self):
-        draft = self.state.registration
-        draft.name = self.name.text().strip()
-        draft.exercise = self.exercise.currentData()
-        draft.target_reps = self.target.value()
-        draft.dtw_threshold = self.threshold.value()
+        self.state.registration.name = self.name.text().strip()
         if self.state.registration.from_file:
             self.navigate(Page.CLIPPING)
         else:
