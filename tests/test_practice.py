@@ -110,6 +110,34 @@ class PracticeTests(unittest.TestCase):
         self.assertIsNone(page.worker)
         self.assertIsNone(page.routine)
 
+    def test_auto_and_legacy_other_use_the_demo_to_count_and_score(self):
+        builder = SequenceBuilder()
+        frames = []
+        for i in range(31):
+            result = pose()
+            result.pose_world_landmarks[0][16].z = max(0, 1 - abs(i - 15) / 10)
+            builder.append(i * 50, result)
+            frames.append(result)
+        for row, exercise in enumerate(("auto", "other")):
+            with self.subTest(exercise=exercise):
+                routine = self.publish(target=1, exercise=exercise)
+                routine.motion_template.write_bytes(builder.finish().to_bytes())
+                page = self.page
+                page.items.setCurrentRow(row)
+                if exercise == "other":
+                    self.assertIsNone(page.worker)
+                    page.confirm.click()
+                self.feed([.5])
+                self.wait_for(page.toggle.isEnabled)
+                page.toggle.click()
+                for result in frames:
+                    self.now += 50
+                    page.camera_preview.sample.emit(self.now, result)
+                self.wait_for(lambda: page.phase == "results")
+                self.assertEqual(page.progress.value(), 1)
+                self.assertEqual(page.results.table.item(0, 2).text(), "Matched")
+                page.clear_selection()
+
     def test_pause_and_partial_result(self):
         self.publish()
         self.start()

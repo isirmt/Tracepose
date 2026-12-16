@@ -7,6 +7,8 @@ from PyQt6.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from core.motion_profile import JOINT_NAMES
+from core.motion_tracker import MotionTracker
 from core.squat import SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
@@ -41,7 +43,7 @@ class PatientPage(QWidget):
         body = QVBoxLayout(self.practice)
         body.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        title = QLabel("Squat practice")
+        title = QLabel("Movement practice")
         title.setObjectName("heading")
         header.addWidget(title)
         header.addStretch()
@@ -148,13 +150,16 @@ class PatientPage(QWidget):
         self.progress.setVisible(self.routine is not None and self.routine.exercise != "other")
         self.update_count()
         if self.routine is None:
-            self.reference.setText("Free count · Select a registered squat for comparison.")
+            self.reference.setText("Free squat count · Select a registered routine for comparison.")
             self.toggle.setText("Start counting")
             self.ready = True
         elif self.routine.exercise == "other":
-            self.reference.setText("Playback only. Comparison currently supports squats.")
+            self.reference.setText("Playback only until you enable tracking for this older demo.")
+            self.confirm.setText("Learn movement from this demo")
+            self.confirm.show()
             self.toggle.hide()
         elif self.routine.exercise is None:
+            self.confirm.setText("Use this older demo as a squat")
             self.reference.setText("This registration has no exercise type. Check the demo first.")
             self.confirm.show()
             self.toggle.hide()
@@ -164,6 +169,8 @@ class PatientPage(QWidget):
 
     def prepare(self):
         self.confirm.hide()
+        self.progress.show()
+        self.update_count()
         self.toggle.show()
         self.toggle.setText("Start practice")
         self.reference.setText("Preparing the reference movement…")
@@ -179,12 +186,17 @@ class PatientPage(QWidget):
         self.reference.setText(
             f"{self.routine.name}  ·  Match at DTW ≤ {self.routine.dtw_threshold:.2f} (experimental)"
         )
+        if self.worker.motion:
+            motion = self.worker.motion
+            names = ", ".join(JOINT_NAMES[j] for j in motion.joints)
+            order = " · Either side first" if motion.mirror is not None else ""
+            self.hint.setText(f"Tracking {names} · {len(motion.active)} key pose(s) per rep{order}")
         self.ready = True
         self.update_button()
 
     def reference_error(self, reason):
         if self.worker and self.sender() == self.worker:
-            self.reference.setText(f"Cannot compare this demo: {reason}. Choose another or use Free count.")
+            self.reference.setText(f"Cannot compare this demo: {reason} Choose another complete cycle.")
             self.ready = False
             self.update_button()
 
@@ -197,7 +209,7 @@ class PatientPage(QWidget):
             target = self.routine.target_reps
             self.progress.setRange(0, target)
             self.progress.setValue(self.completed)
-            self.count.setText(f"{self.completed} / {target} reps" if self.routine.exercise != "other" else "")
+            self.count.setText("" if self.progress.isHidden() else f"{self.completed} / {target} reps")
         else:
             self.count.setText("1 rep" if self.completed == 1 else f"{self.completed} reps")
 
@@ -207,7 +219,7 @@ class PatientPage(QWidget):
             if self.routine:
                 self.phase = "paused"
                 self.toggle.setText("Resume")
-                self.hint.setText("Paused. Resume from standing.")
+                self.hint.setText("Paused. Resume from the starting pose.")
                 self.demo.player.pause()
             else:
                 self.phase = "idle"
@@ -222,10 +234,11 @@ class PatientPage(QWidget):
         self.phase = "running"
         self.items.setEnabled(False)
         self.free.setEnabled(False)
-        self.tracker = SquatTracker()
+        motion = self.worker.motion if self.worker else None
+        self.tracker = MotionTracker(motion) if motion else SquatTracker()
         self.end.setVisible(self.routine is not None)
         self.toggle.setText("Pause" if self.routine else "Stop counting")
-        self.hint.setText("Stand still to set your starting position.")
+        self.hint.setText(self.tracker.hint if motion else "Stand still to set your starting position.")
 
     def on_sample(self, ms, result):
         if not self.camera_ready:
@@ -234,7 +247,14 @@ class PatientPage(QWidget):
         if self.tracker is None:
             return
         completed = self.tracker.append(ms, result)
-        detector = self.tracker.detector
+        if isinstance(self.tracker, MotionTracker):
+            self.hint.setText(self.tracker.hint)
+        else:
+            self.squat_hint(ms, self.tracker.detector)
+        if completed:
+            self.repetition_completed.emit(*completed)
+
+    def squat_hint(self, ms, detector):
         if detector.last_valid != ms:
             self.hint.setText("Move into view so both hips are visible.")
         elif detector.standing_y is None:
@@ -243,8 +263,6 @@ class PatientPage(QWidget):
             self.hint.setText("Return to standing to complete the rep.")
         else:
             self.hint.setText("Ready for a squat.")
-        if completed:
-            self.repetition_completed.emit(*completed)
 
     def record(self, rep, sequence):
         if self.phase != "running":
