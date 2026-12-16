@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
+from core.pose_sequence import video_results
 from models.app_state import Routine
 
 BONES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
@@ -32,6 +33,7 @@ def draw_pose(rgb, joints):
 
 
 class PoseWorker(QThread):
+    sample = pyqtSignal(object, object)
     preview = pyqtSignal(object, object)
     progress = pyqtSignal(str)
     analyzed = pyqtSignal(object)
@@ -64,28 +66,20 @@ class PoseWorker(QThread):
             rows = np.frombuffer(raw, np.uint8).reshape(image.height(), image.bytesPerLine())
             rgb = rows[:, :image.width()*3].copy().reshape(image.height(), image.width(), 3)
             last = max(last + 1, timestamp)
-            joints = image_joints(detect_rgb(detector, rgb, last))
+            result = detect_rgb(detector, rgb, last)
+            self.sample.emit(last, result)
+            joints = image_joints(result)
             self.preview.emit(rgb, joints)
 
     def analyze(self, detector):
-        video = cv2.VideoCapture(str(self.path))
         poses = []
-        try:
-            fps = video.get(cv2.CAP_PROP_FPS) or 30
-            while not self.isInterruptionRequested():
-                ok, frame = video.read()
-                if not ok:
-                    if not poses:
-                        raise ValueError("Cannot decode video")
-                    self.analyzed.emit(poses)
-                    return
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                timestamp = round(len(poses) * 1000 / fps)
-                poses.append(image_joints(detect_rgb(detector, rgb, timestamp)))
-                if len(poses) % 10 == 0:
-                    self.progress.emit(f"Analyzing frame {len(poses)}...")
-        finally:
-            video.release()
+        for _, result, _ in video_results(self.path, detector):
+            if self.isInterruptionRequested():
+                return
+            poses.append(image_joints(result))
+            if len(poses) % 10 == 0:
+                self.progress.emit(f"Analyzing frame {len(poses)}...")
+        self.analyzed.emit(poses)
 
     def shutdown(self):
         self.requestInterruption()

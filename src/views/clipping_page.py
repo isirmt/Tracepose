@@ -1,4 +1,6 @@
-﻿from PyQt6.QtCore import QProcess, Qt, QUrl
+﻿import logging
+
+from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
@@ -6,7 +8,25 @@ from PyQt6.QtWidgets import (
 )
 
 from core.clip import export_clip
+from core.pose_sequence import extract_sequence
 from ui.routes import Page
+
+
+class TemplateWorker(QThread):
+    """Analyze only the exported interval, outside the Qt event loop."""
+
+    def __init__(self, path, parent):
+        super().__init__(parent)
+        self.path = path
+        self.template = None
+
+    def run(self):
+        try:
+            sequence = extract_sequence(self.path)
+            if sequence.valid.any():
+                self.template = sequence.to_bytes()
+        except Exception:
+            logging.exception("Could not extract skeleton. Saving video only.")
 
 
 class ClippingPage(QWidget):
@@ -133,8 +153,17 @@ class ClippingPage(QWidget):
         if code or status != QProcess.ExitStatus.NormalExit:
             self.fail(bytes(self.process.readAllStandardError()).decode(errors="replace") or "Export failed")
             return
+        self.message.setText("Extracting 3D skeleton from selection...")
+        self.worker = TemplateWorker(self.output, self)
+        self.worker.finished.connect(self.publish)
+        self.worker.start()
+
+    def publish(self):
+        template = self.worker.template
+        self.worker.deleteLater()
+        self.worker = None
         try:
-            self.state.publish(self.output)
+            self.state.publish(self.output, template)
         except (OSError, ValueError) as error:
             self.fail(str(error))
             return
