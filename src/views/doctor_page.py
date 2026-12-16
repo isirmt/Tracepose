@@ -133,7 +133,7 @@ class RoutineNamePage(QWidget):
         form = QFormLayout(settings)
         self.exercise = QComboBox()
         self.exercise.addItem("Squat · DTW comparison", "squat")
-        self.exercise.addItem("Other · playback only", "other")
+        self.exercise.addItem("Other · analyze demo only", "other")
         self.target = QSpinBox()
         self.target.setRange(1, 100)
         self.threshold = QDoubleSpinBox()
@@ -142,10 +142,9 @@ class RoutineNamePage(QWidget):
         form.addRow("Exercise", self.exercise)
         form.addRow("Target reps", self.target)
         form.addRow("Max DTW distance", self.threshold)
-        note = QLabel("Use one complete squat per clip. A lower distance is a closer match. "
-                      "The default is experimental.")
-        note.setWordWrap(True)
-        form.addRow(note)
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        form.addRow(self.note)
         self.exercise.currentIndexChanged.connect(self.update_settings)
         layout.addWidget(settings, alignment=Qt.AlignmentFlag.AlignCenter)
         self.hint = QLabel()
@@ -179,6 +178,12 @@ class RoutineNamePage(QWidget):
         enabled = self.exercise.currentData() == "squat"
         self.target.setEnabled(enabled)
         self.threshold.setEnabled(enabled)
+        if enabled:
+            self.note.setText("Use one complete squat per clip. A lower distance is a closer match. "
+                              "The default is experimental.")
+        else:
+            self.note.setText("Clip one movement that returns to its starting pose. Check active "
+                              "joints in Review. Patients can play the demo without scoring.")
 
     def cancel(self):
         self.state.begin_registration()
