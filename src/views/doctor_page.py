@@ -85,7 +85,7 @@ class DoctorPage(QWidget):
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             layout.addWidget(name, 1)
-            if routine.exercise == "squat":
+            if routine.exercise in ("squat", "auto"):
                 layout.addWidget(QLabel(f"{routine.target_reps} reps"))
             if not routine.motion_template or not routine.motion_template.is_file():
                 info = QLabel("Video only")
@@ -133,7 +133,7 @@ class RoutineNamePage(QWidget):
         form = QFormLayout(settings)
         self.exercise = QComboBox()
         self.exercise.addItem("Squat · DTW comparison", "squat")
-        self.exercise.addItem("Other · analyze demo only", "other")
+        self.exercise.addItem("Auto · learn from demo", "auto")
         self.target = QSpinBox()
         self.target.setRange(1, 100)
         self.threshold = QDoubleSpinBox()
@@ -175,15 +175,13 @@ class RoutineNamePage(QWidget):
             self.hint.setText("Recording starts automatically after Next.")
 
     def update_settings(self):
-        enabled = self.exercise.currentData() == "squat"
-        self.target.setEnabled(enabled)
-        self.threshold.setEnabled(enabled)
-        if enabled:
+        if self.exercise.currentData() == "squat":
             self.note.setText("Use one complete squat per clip. A lower distance is a closer match. "
                               "The default is experimental.")
         else:
-            self.note.setText("Clip one movement that returns to its starting pose. Check active "
-                              "joints in Review. Patients can play the demo without scoring.")
+            self.note.setText("Clip one complete cycle from rest back to the same pose. Include "
+                              "both sides for alternating movements. Check the detected poses in "
+                              "Review. The DTW threshold is experimental.")
 
     def cancel(self):
         self.state.begin_registration()
