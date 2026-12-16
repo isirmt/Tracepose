@@ -1,5 +1,7 @@
 # Phase 4 スクワットの比較と結果表示
 
+ここではスクワット専用モードの手順を説明する。お手本から自動で動作を検出する場合は[Auto の操作手順と検証結果](motion-profile.md)を参照する。
+
 プロジェクト直下から PowerShell で起動する。
 
 ```powershell
@@ -9,7 +11,7 @@
 ## お手本を用意する
 
 1. **for doctor → Open Video…** で `dataset/raw_videos/squats/Squat 1.mp4` を選ぶ。カメラで新しく撮影する場合は **Register a Routine** を使う。
-2. 名前を入力し、**Squat · DTW comparison** を選ぶ。**Target reps** は患者が行う回数（1〜100、既定10）。動作確認なら2回にすると短時間で確認できる。**Max DTW distance** は一致とみなす距離の上限（既定0.50）。**Other** は医師が[動作の特徴を確認](motion-profile.md)でき、患者側では動画再生のみを行える。
+2. 名前を入力し、**Squat · DTW comparison** を選ぶ。**Target reps** は患者が行う回数（1〜100、既定10）。動作確認なら2回にすると短時間で確認できる。**Max DTW distance** は一致とみなす距離の上限（既定0.50）。
 3. **Next** で進み、立位から下降し立位へ復帰する1回分を指定する。サンプルなら約2.3〜5.2秒が目安。**Play selection** で確認し、**Finish** で保存する。
 4. 切り出し画面の **Next** は別のお手本区間を追加する操作。各区間は共通の設定と別々のIDで登録される。目標回数が10回でも、お手本は1回分でよい。
 
@@ -34,7 +36,7 @@
 
 ## 保存形式とエラー時の挙動
 
-- 登録JSONには `exercise`（`squat` または `other`）、`target_reps`、`dtw_threshold` を追加する。種別のない旧登録はデモを確認し、スクワットの場合のみ **Use this older demo as a squat** を押す。旧データには既定値を使い、書き戻さない。
+- 登録JSONには `exercise`（`squat`、`auto`、旧登録の `other`）、`target_reps`、`dtw_threshold` を保存する。旧 **Other** は **Learn movement from this demo** で自動検出を試せる。種別のない旧登録はデモを確認し、スクワットの場合のみ **Use this older demo as a squat** を押す。旧データには既定値を使い、書き戻さない。
 - 有効な `.template` を優先する。動画のみの登録やファイル欠落時は保存済みのMP4を解析する。テンプレートの破損やお手本の欠損がある場合は開始を止める。両肩・両腰・両足首が見える1周期を選び直すか、回数のみの計測を使う。
 - 左右の腰・膝・足首の順にXYZを並べ、両系列を30 Hzに補間する。端点の欠損または有効点の間隔が100 msを超える場合は比較しない。推論の間引きでも欠損が生じる。回数検出には左右腰の画像座標を使うため、回数だけ判定できる場合がある。
 
