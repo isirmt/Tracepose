@@ -29,7 +29,7 @@ def build_skeleton_dataset(
                 continue
 
             print(f"Extracting [{label}] {video_path.name}...")
-            clip = extract_from_video(video_path, model_path=MODEL_PATH, num_frames=30)
+            clip = extract_from_video(video_path, model_path=MODEL_PATH, num_frames=num_frames)
 
             if clip is not None:
                 X.append(clip)
