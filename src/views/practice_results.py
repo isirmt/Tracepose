@@ -66,6 +66,6 @@ class PracticeResults(QWidget):
                 self.table.setItem(row, col, QTableWidgetItem(value))
         self.table.scrollToTop()
         self.note.setText(
-            f"Match = DTW distance ≤ {threshold:.2f}. Lower is closer to the demo. "
+            "A lower distance means a closer match to the demo. "
             "The rate excludes unevaluated reps. This is an experimental motion comparison."
         )

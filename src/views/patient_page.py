@@ -183,9 +183,7 @@ class PatientPage(QWidget):
     def reference_ready(self):
         if not self.worker or self.sender() != self.worker:
             return
-        self.reference.setText(
-            f"{self.routine.name}  ·  Match at DTW ≤ {self.routine.dtw_threshold:.2f} (experimental)"
-        )
+        self.reference.setText(self.routine.name)
         if self.worker.motion:
             motion = self.worker.motion
             names = ", ".join(JOINT_NAMES[j] for j in motion.joints)
