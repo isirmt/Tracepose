@@ -12,6 +12,7 @@ from PyQt6.QtCore import QObject, QStandardPaths, pyqtSignal
 class Registration:
     name: str = ""
     recording: Path | None = None
+    from_file: bool = False  # True when the video was opened from disk instead of recorded
     start_ms: int = 0
     end_ms: int = 0
     live_counts: tuple[int, int, int, int] | None = None
