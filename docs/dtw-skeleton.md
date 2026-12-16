@@ -32,7 +32,7 @@ distance = calculate_dtw(x, y)  # 小さいほど動きが似ている
 
 features は選択した関節ごとに、先頭・末尾の欠損と連続する有効点の間隔を検査する。100 ms を超える間隔では ValueError を返す。取得自体の停止も検出するため、10 fps 未満の入力では max_gap_ms の見直しが必要。100 ms は初期設定で、評価精度を保証する値ではない。生の時系列は書き換えない。保存できたことだけでは比較可能と判断できない。
 
-ライブ取得では LivePreview.start() の後に worker.sample を SequenceBuilder.append に接続し、対象区間ごとに finish() で系列を得る。信号は推論したフレームのみ。患者画面での区間制御、反復検出、距離計算の呼び出しと採点は未実装。
+ライブ取得では LivePreview.start() の後に worker.sample から推論したフレームを受け取る。患者画面の [スクワット反復検出](squat-counter.md) では SquatTracker が区間ごとに SequenceBuilder.finish() で系列を得る。患者画面での距離計算と採点は未実装。
 
 ## ファイル形式 v1
 
