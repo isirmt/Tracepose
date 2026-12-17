@@ -95,6 +95,7 @@ class ClippingPage(QWidget):
         self.message.hide()
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
+        buttons.setSpacing(8)
         self.back = BackButton("Retake")
         self.back.clicked.connect(self.retake)
         self.preview = Button("Play selection")
