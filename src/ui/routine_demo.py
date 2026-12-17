@@ -3,7 +3,9 @@
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
+
+from ui.button import Button
 
 
 class RoutineDemo(QWidget):
@@ -22,7 +24,7 @@ class RoutineDemo(QWidget):
         self.screen = QStackedWidget()
         self.screen.addWidget(self.placeholder)
         self.screen.addWidget(self.video)
-        self.play = QPushButton("Play demo")
+        self.play = Button("Play demo")
         self.play.clicked.connect(self.toggle)
         self.player.errorOccurred.connect(self.error)
         self.player.playbackStateChanged.connect(self.update_button)

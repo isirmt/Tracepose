@@ -5,8 +5,10 @@ from PyQt6.QtCore import QStandardPaths, Qt
 from PyQt6.QtGui import QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QMessageBox, QVBoxLayout, QWidget,
 )
+
+from ui.button import Button
 
 from models.app_state import AppState
 from ui.routes import Page
@@ -21,21 +23,21 @@ class DoctorPage(QWidget):
         self.setObjectName("styledPage")
         layout = QHBoxLayout(self)
         actions = QVBoxLayout()
-        register = QPushButton("Register a Routine")
+        register = Button("Register a Routine")
         title = QLabel("Doctor")
         title.setObjectName("heading")
         actions.addWidget(title)
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
         register.clicked.connect(self.register)
-        back = QPushButton("Back")
+        back = Button("Back")
         back.clicked.connect(lambda: navigate(Page.HOME))
         actions.addStretch()
         actions.addWidget(register)
         self.video_directory = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.MoviesLocation
         )
-        open_video = QPushButton("Open Video…")
+        open_video = Button("Open Video…")
         open_video.setShortcut(QKeySequence.StandardKey.Open)
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
@@ -88,10 +90,10 @@ class DoctorPage(QWidget):
                 info = QLabel("Video only")
                 info.setToolTip("No 3D template saved. You can still review the video.")
                 layout.addWidget(info)
-            review = QPushButton("Review")
+            review = Button("Review")
             review.clicked.connect(lambda _, r=routine: self.review(r))
             layout.addWidget(review)
-            remove = QPushButton("×")
+            remove = Button("×")
             remove.setAccessibleName(f"Delete {routine.name}")
             remove.clicked.connect(lambda _, r=routine: self.remove(r))
             layout.addWidget(remove)
@@ -127,14 +129,14 @@ class RoutineNamePage(QWidget):
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
         self.hint = QLabel()
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
-        next_button = QPushButton("Next")
+        next_button = Button("Next")
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
         self.name.returnPressed.connect(next_button.click)
         next_button.clicked.connect(self.confirm)
         layout.addWidget(next_button, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()
-        back = QPushButton("Back")
+        back = Button("Back")
         back.clicked.connect(self.cancel)
         layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
 

@@ -2,9 +2,11 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QHBoxLayout, QLabel, QPushButton, QTableWidget,
+    QAbstractItemView, QHeaderView, QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
+
+from ui.button import Button
 
 from core.practice import summarize
 
@@ -37,8 +39,8 @@ class PracticeResults(QWidget):
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
         buttons = QHBoxLayout()
-        self.choose = QPushButton("Choose another")
-        self.retry = QPushButton("Try again")
+        self.choose = Button("Choose another")
+        self.retry = Button("Try again")
         self.retry.setObjectName("primaryButton")
         buttons.addWidget(self.choose)
         buttons.addStretch()

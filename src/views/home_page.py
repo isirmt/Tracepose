@@ -1,7 +1,9 @@
 """Home screen."""
 from collections.abc import Callable
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+from ui.button import Button
 from models.app_state import AppState
 from ui.routes import Page
 
@@ -10,11 +12,11 @@ class HomePage(QWidget):
         super().__init__()
         self.setObjectName("styledPage")
         self.state = state
-        patient_button = QPushButton("Try a routine")
+        patient_button = Button("Try a routine")
         patient_button.setObjectName("primaryButton")
         patient_button.setMinimumSize(240, 80)
         patient_button.clicked.connect(lambda: navigate(Page.PATIENT))
-        doctor_button = QPushButton("for doctor")
+        doctor_button = Button("for doctor")
         doctor_button.setObjectName("doctorButton")
         doctor_button.setMinimumSize(150, 64)
         doctor_button.clicked.connect(lambda: navigate(Page.DOCTOR))

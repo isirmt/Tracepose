@@ -4,8 +4,10 @@ from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget,
 )
+
+from ui.button import Button
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -72,13 +74,13 @@ class ClippingPage(QWidget):
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
-        self.back = QPushButton("Retake")
+        self.back = Button("Retake")
         self.back.clicked.connect(self.retake)
-        self.preview = QPushButton("Play selection")
+        self.preview = Button("Play selection")
         self.preview.clicked.connect(self.play)
-        self.next = QPushButton("Next")
+        self.next = Button("Next")
         self.next.clicked.connect(self.next_rep)
-        self.save = QPushButton("Finish")
+        self.save = Button("Finish")
         self.save.clicked.connect(self.submit)
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)

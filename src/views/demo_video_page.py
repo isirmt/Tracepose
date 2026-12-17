@@ -13,11 +13,12 @@ from PyQt6.QtWidgets import (
     QLabel,
     QListWidget,
     QMessageBox,
-    QPushButton,
     QSlider,
     QVBoxLayout,
     QWidget,
 )
+
+from ui.button import Button
 
 from core.video_library import (
     VideoError,
@@ -62,19 +63,19 @@ class DemoVideoPage(QWidget):
         self.time_label = QLabel("0:00.0 / 0:00.0")
 
         # buttons
-        choose_button = QPushButton("Choose video")
+        choose_button = Button("Choose video")
         choose_button.clicked.connect(self.choose_video)
-        self.play_button = QPushButton("Play")
+        self.play_button = Button("Play")
         self.play_button.clicked.connect(self.toggle_play)
-        back_5_button = QPushButton("-5s")
+        back_5_button = Button("-5s")
         back_5_button.clicked.connect(lambda: self.skip(-SKIP_MS))
-        forward_5_button = QPushButton("+5s")
+        forward_5_button = Button("+5s")
         forward_5_button.clicked.connect(lambda: self.skip(SKIP_MS))
-        self.save_button = QPushButton("Save")
+        self.save_button = Button("Save")
         self.save_button.clicked.connect(self.save)
-        remove_button = QPushButton("Remove selected")
+        remove_button = Button("Remove selected")
         remove_button.clicked.connect(self.remove_selected)
-        back_button = QPushButton("Back")
+        back_button = Button("Back")
         back_button.clicked.connect(lambda: navigate(Page.DOCTOR))
 
         # trim sliders (values are in milliseconds)

@@ -3,9 +3,11 @@ from collections.abc import Callable
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton,
+    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
+
+from ui.button import Button
 
 from core.motion_profile import JOINT_NAMES
 from core.motion_tracker import MotionTracker
@@ -67,7 +69,7 @@ class PatientPage(QWidget):
         self.target.valueChanged.connect(self.update_count)
         choices.addWidget(self.target_label)
         choices.addWidget(self.target)
-        self.free = QPushButton("Free count")
+        self.free = Button("Free count")
         self.free.clicked.connect(self.clear_selection)
         choices.addWidget(self.free)
         body.addLayout(choices)
@@ -75,7 +77,7 @@ class PatientPage(QWidget):
         self.reference.setTextFormat(Qt.TextFormat.PlainText)
         self.reference.setWordWrap(True)
         body.addWidget(self.reference)
-        self.confirm = QPushButton("Use this older demo as a squat")
+        self.confirm = Button("Use this older demo as a squat")
         self.confirm.clicked.connect(self.prepare)
         body.addWidget(self.confirm)
 
@@ -101,14 +103,14 @@ class PatientPage(QWidget):
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
         controls = QHBoxLayout()
-        back = QPushButton("Back")
+        back = Button("Back")
         back.clicked.connect(lambda: navigate(Page.HOME))
         controls.addWidget(back)
         controls.addStretch()
-        self.end = QPushButton("Finish early")
+        self.end = Button("Finish early")
         self.end.clicked.connect(self.finish)
         controls.addWidget(self.end)
-        self.toggle = QPushButton()
+        self.toggle = Button()
         self.toggle.setObjectName("primaryButton")
         self.toggle.clicked.connect(self.toggle_counting)
         controls.addWidget(self.toggle)
