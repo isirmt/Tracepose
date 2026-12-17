@@ -98,7 +98,7 @@ class PoseReviewTest(unittest.TestCase):
                 self.assertEqual(moves, [])
                 choose.return_value = (str(VIDEO), "Video files")
                 doctor.open_video()
-            # same first step as "Register a Routine": ask for the name next
+            # Same first step as camera recording: ask for the name next.
             self.assertEqual(moves, [Page.ROUTINE_NAME])
             self.assertEqual(state.registration.recording, VIDEO)
             self.assertTrue(state.registration.from_file)

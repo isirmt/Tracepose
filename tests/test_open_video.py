@@ -44,7 +44,7 @@ class OpenVideoFlow(unittest.TestCase):
 
             window.navigate(Page.DOCTOR)
             with patch("views.doctor_page.QFileDialog.getOpenFileName", return_value=(str(VIDEO), "")):
-                click(doctor, "Open Video…")
+                click(doctor, "Choose Video File")
             self.assertIs(window.stack.currentWidget(), name)
             self.assertEqual(name.findChildren(QLineEdit), [name.name])
             for widget in (QComboBox, QSpinBox, QDoubleSpinBox):

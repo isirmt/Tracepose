@@ -23,7 +23,7 @@ class DoctorPage(QWidget):
         self.setObjectName("styledPage")
         layout = QHBoxLayout(self)
         actions = QVBoxLayout()
-        register = Button("Register a Routine")
+        register = Button("Record with Camera")
         title = QLabel("Doctor")
         title.setObjectName("heading")
         actions.addWidget(title)
@@ -37,7 +37,7 @@ class DoctorPage(QWidget):
         self.video_directory = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.MoviesLocation
         )
-        open_video = Button("Open Video…")
+        open_video = Button("Choose Video File")
         open_video.setShortcut(QKeySequence.StandardKey.Open)
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
@@ -70,7 +70,7 @@ class DoctorPage(QWidget):
         if filename:
             path = Path(filename)
             self.video_directory = str(path.parent)
-            # same steps as "Register a Routine", but the video comes from a file
+            # Same steps as camera recording, but the video comes from a file.
             self.state.begin_registration()
             self.state.registration.recording = path
             self.state.registration.from_file = True
