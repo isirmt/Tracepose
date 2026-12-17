@@ -3,11 +3,12 @@ import filecmp
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ui.button import BackButton
 from ui.clickable_list import ClickableList
 from ui.routes import Page
+from ui.routine_banner import RoutineBanner
 from ui.video_preview import VideoPreview
 
 
@@ -40,11 +41,14 @@ class RepsPage(QWidget):
         self.state.viewing = None  # the routine chosen on the Doctor page
         self.clips = []
         self.setObjectName("styledPage")
-        layout = QVBoxLayout(self)
-        self.title = QLabel()
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setObjectName("heading")
-        layout.addWidget(self.title)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.title = RoutineBanner()
+        outer.addWidget(self.title)
+        layout = QVBoxLayout()
+        layout.setContentsMargins(12, 9, 9, 12)
+        outer.addLayout(layout, 1)
         row = QHBoxLayout()
         self.items = ClickableList()
         self.items.currentRowChanged.connect(self.play)
