@@ -1,8 +1,10 @@
 """Shared push button with a pointer cursor."""
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QPushButton
 from pathlib import Path
+
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QPushButton
 
 
 class Button(QPushButton):
@@ -16,4 +18,6 @@ class BackButton(Button):
         super().__init__(text, parent)
         self.setObjectName("backButton")
         self.setFixedSize(120, 44)
+        self.setIcon(QIcon(str(Path(__file__).resolve().parent.parent / "assets" / "icons" / "arrow-left.svg")))
+        self.setIconSize(QSize(18, 18))
         self.setStyleSheet(Path(__file__).with_name("styles.qss").read_text(encoding="utf-8"))
