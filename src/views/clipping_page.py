@@ -51,7 +51,6 @@ class ClippingPage(QWidget):
         self.reps = []  # (start_ms, end_ms) of each marked repetition
         self.saved = 0  # how many of them are already saved
         self.clips, self.folder = [], None
-        self.touched = False  # sliders moved since the last "Next"
         self.player = QMediaPlayer(self)
         video = QVideoWidget()
         self.player.setVideoOutput(video)
@@ -84,7 +83,7 @@ class ClippingPage(QWidget):
         self.preview = Button("Play selection")
         self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
-        self.next = Button("Next")
+        self.next = Button("Clip as Rep")
         self.next.clicked.connect(self.next_rep)
         self.save = Button("Finish")
         self.save.clicked.connect(self.submit)
@@ -111,6 +110,7 @@ class ClippingPage(QWidget):
     def controls(self, enabled):
         for widget in (self.start, self.end, self.save, self.preview, self.next):
             widget.setEnabled(enabled)
+        self.save.setEnabled(enabled and bool(self.reps))
         self.back.setEnabled(self.output is None)
 
     def media_error(self, error, message):
@@ -134,8 +134,7 @@ class ClippingPage(QWidget):
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.start.value(), self.end.value()
         valid = draft.start_ms < draft.end_ms
-        self.touched = True
-        self.save.setEnabled(valid)
+        self.save.setEnabled(bool(self.reps))
         self.next.setEnabled(valid)
         self.preview.setEnabled(valid)
         self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
@@ -149,11 +148,10 @@ class ClippingPage(QWidget):
         self.start.setValue(end)  # the next rep usually begins where this one ended
         self.end.setValue(self.end.maximum())
         self.adjust()
-        self.touched = False
         self.next.setEnabled(False)
         self.save.setEnabled(True)
-        self.message.setText(f"{len(self.reps)} rep(s) marked. Move Start or End to mark "
-                             "the next one, or click Finish.")
+        self.message.setText(f"{len(self.reps)} rep(s) clipped. Adjust the range to clip another, "
+                             "or click Finish.")
 
     def play(self):
         self.player.setPosition(self.start.value())
@@ -178,11 +176,8 @@ class ClippingPage(QWidget):
         super().hideEvent(event)
 
     def submit(self):
-        # include the selection on screen, unless it was left untouched after "Next"
-        if self.touched or not self.reps:
-            draft = self.state.registration
-            self.reps.append((draft.start_ms, draft.end_ms))
-            self.touched = False
+        if not self.reps:
+            return
         self.export_next()
 
     def export_next(self):

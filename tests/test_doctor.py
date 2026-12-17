@@ -49,14 +49,17 @@ class DoctorFlow(unittest.TestCase):
                 recorder.recorderState.return_value = QMediaRecorder.RecorderState.StoppedState
                 camera.finish(Page.CLIPPING)
             for _ in range(100):
-                if clip.save.isEnabled():
+                if clip.next.isEnabled():
                     break
                 QTest.qWait(50)
-            self.assertTrue(clip.save.isEnabled(), clip.message.text())
+            self.assertTrue(clip.next.isEnabled(), clip.message.text())
+            self.assertFalse(clip.save.isEnabled())
             clip.start.setValue(500)
             clip.end.setValue(400)
             self.assertFalse(clip.save.isEnabled())
             clip.end.setValue(1500)
+            clip.next.click()
+            self.assertTrue(clip.save.isEnabled())
             with patch("views.clipping_page.export_clip", side_effect=OSError("test failure")):
                 clip.save.click()
             self.assertFalse(state.routines)

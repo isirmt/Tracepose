@@ -68,6 +68,7 @@ class PoseReviewTest(unittest.TestCase):
             state.registration.start_ms = 500
             state.registration.end_ms = 1500
             page = ClippingPage(state, lambda _: None)
+            page.reps.append((500, 1500))
             page.submit()
             for _ in range(600):
                 if page.output is None:
