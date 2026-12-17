@@ -11,6 +11,7 @@ from ui.pose_preview import LivePreview
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.button import BackButton, Button
+from ui.feet_visibility_warning import FeetVisibilityWarning
 
 from ui.routes import Page
 
@@ -24,6 +25,7 @@ class RegisterCameraPage(QWidget):
         self.temp = None
         self.capture_session = QMediaCaptureSession(self)
         self.video = LivePreview()
+        self.feet_warning = FeetVisibilityWarning()
         self.capture_session.setVideoSink(self.video.sink)
         self.recorder = QMediaRecorder(self)
         self.capture_session.setRecorder(self.recorder)
@@ -47,6 +49,7 @@ class RegisterCameraPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 9, 9, 12)
         layout.addWidget(self.title)
+        layout.addWidget(self.feet_warning)
         layout.addWidget(self.video, 1)
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
@@ -57,6 +60,7 @@ class RegisterCameraPage(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self.feet_warning.reset()
         self.target = None
         self.stop.setEnabled(False)
         self.back.setEnabled(True)
@@ -78,7 +82,12 @@ class RegisterCameraPage(QWidget):
         self.camera.activeChanged.connect(self.on_active)
         self.capture_session.setCamera(self.camera)
         self.video.start()
+        self.video.worker.sample.connect(self.on_pose_sample)
         self.camera.start()
+
+    def on_pose_sample(self, timestamp, result):
+        if self.video.worker and self.sender() == self.video.worker and self.isVisible():
+            self.feet_warning.on_sample(timestamp, result)
 
     def on_active(self, active):
         if active and self.camera and self.target is None:
@@ -97,6 +106,7 @@ class RegisterCameraPage(QWidget):
             self.on_status(status)
 
     def failed(self, error, message):
+        self.feet_warning.reset()
         self.monitor.stop()
         self.target = None
         self.message.setText(f"Recording failed: {message}. Go back to retry.")
@@ -136,6 +146,7 @@ class RegisterCameraPage(QWidget):
             self.temp = None
 
     def hideEvent(self, event):
+        self.feet_warning.reset()
         self.monitor.stop()
         self.target = None
         self.recorder.stop()
