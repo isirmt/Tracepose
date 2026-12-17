@@ -30,6 +30,21 @@ QLabel#repBadge {
     font-weight: bold;
 }
 
+QLabel#recordingPreview {
+    background-color: black;
+}
+
+QWidget#recordingBadge {
+    background-color: #b91c1c;
+    border-radius: 8px;
+}
+
+QLabel#recordingBadgeText {
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+}
+
 QLabel#videoTime {
     background-color: #555;
     color: white;
