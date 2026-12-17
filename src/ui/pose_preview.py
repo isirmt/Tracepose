@@ -10,9 +10,11 @@ from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtMultimedia import QVideoSink
 from PyQt6.QtWidgets import (
-    QCheckBox, QDialog, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+    QCheckBox, QDialog, QHBoxLayout, QLabel, QSizePolicy,
     QSlider, QVBoxLayout, QWidget,
 )
+
+from ui.button import Button
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
 from core.motion_profile import JOINT_NAMES, PROFILE_VERSION, extract_motion_profile
@@ -204,7 +206,8 @@ class ReviewDialog(QDialog):
         self.timer = QTimer(self)
         self.timer.setInterval(max(1, round(1000 / (self.video.get(cv2.CAP_PROP_FPS) or 30))))
         self.timer.timeout.connect(self.advance)
-        self.play = QPushButton("Play")
+        self.play = Button("Play")
+        self.play.set_icon("play")
         self.play.clicked.connect(self.toggle)
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(0, max(0, int(self.video.get(cv2.CAP_PROP_FRAME_COUNT))-1))
@@ -213,7 +216,7 @@ class ReviewDialog(QDialog):
         self.overlay.setChecked(True)
         self.overlay.toggled.connect(self.show_current)
         controls = QHBoxLayout()
-        close = QPushButton("Close")
+        close = Button("Close")
         close.clicked.connect(self.reject)
         for widget in (self.play, self.slider, self.overlay, close):
             controls.addWidget(widget)
@@ -224,7 +227,7 @@ class ReviewDialog(QDialog):
         self.profile_label.setTextFormat(Qt.TextFormat.PlainText)
         self.profile_label.setWordWrap(True)
         profile_row.addWidget(self.profile_label, 1)
-        self.turn = QPushButton("Show turning pose")
+        self.turn = Button("Show turning pose")
         self.turn.hide()
         self.turn.clicked.connect(self.show_turn)
         profile_row.addWidget(self.turn)
@@ -295,11 +298,13 @@ class ReviewDialog(QDialog):
         if self.timer.isActive():
             self.timer.stop()
             self.play.setText("Play")
+            self.play.set_icon("play")
         else:
             if self.slider.value() == self.slider.maximum():
                 self.slider.setValue(0)
             self.timer.start()
             self.play.setText("Pause")
+            self.play.set_icon("pause")
 
     def advance(self):
         if self.slider.value() == self.slider.maximum():

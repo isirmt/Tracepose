@@ -8,7 +8,9 @@ from PyQt6.QtMultimedia import (
     QCamera, QMediaCaptureSession, QMediaDevices, QMediaFormat, QMediaRecorder,
 )
 from ui.pose_preview import LivePreview
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from ui.button import BackButton, Button
 
 from ui.routes import Page
 
@@ -38,11 +40,12 @@ class RegisterCameraPage(QWidget):
         self.title.setWordWrap(True)
         self.message = QLabel()
         self.message.setWordWrap(True)
-        self.stop = QPushButton("Stop Record")
+        self.stop = Button("Stop Record")
         self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
-        self.back = QPushButton("Back")
+        self.back = BackButton()
         self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         layout.addWidget(self.title)
         layout.addWidget(self.video, 1)
         layout.addWidget(self.message)

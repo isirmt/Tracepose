@@ -3,9 +3,12 @@ from collections.abc import Callable
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar, QPushButton,
+    QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
+
+from ui.button import BackButton, Button
+from ui.page_title import PageTitle
 
 from core.motion_profile import JOINT_NAMES
 from core.motion_tracker import MotionTracker
@@ -13,6 +16,7 @@ from core.squat import SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
 from ui.practice_worker import PracticeWorker
+from ui.repetition_progress import RepetitionProgress
 from ui.routine_demo import RoutineDemo
 from ui.routes import Page
 from views.practice_results import PracticeResults
@@ -29,35 +33,38 @@ class PatientPage(QWidget):
         self.routine = None
         self.camera_ready = False
         self.stack = QStackedWidget()
+        self.selection = QWidget()
         self.practice = QWidget()
         self.practice.setObjectName("squatPractice")
         self.results = PracticeResults()
+        self.stack.addWidget(self.selection)
         self.stack.addWidget(self.practice)
         self.stack.addWidget(self.results)
         self.results.choose.clicked.connect(self.clear_selection)
         self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setContentsMargins(12, 16, 24, 12)
         layout.addWidget(self.stack, 1)
+        selection_layout = QVBoxLayout(self.selection)
+        selection_layout.setContentsMargins(0, 0, 0, 0)
+        selection_layout.addWidget(PageTitle("Movement practice", icon="person-walking"))
+        self.items = QListWidget()
+        self.items.setAccessibleName("Registered routines")
+        self.items.itemSelectionChanged.connect(self.select_routine)
+        selection_layout.addWidget(self.items, 1)
+        selection_back = BackButton()
+        selection_back.clicked.connect(lambda: navigate(Page.HOME))
+        selection_layout.addWidget(selection_back, alignment=Qt.AlignmentFlag.AlignLeft)
         body = QVBoxLayout(self.practice)
         body.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        title = QLabel("Movement practice")
-        title.setObjectName("heading")
+        title = PageTitle("Movement practice", icon="person-walking")
         header.addWidget(title)
         header.addStretch()
-        self.count = QLabel()
-        self.count.setObjectName("heading")
-        header.addWidget(self.count)
         body.addLayout(header)
 
         choices = QHBoxLayout()
-        self.items = QListWidget()
-        self.items.setAccessibleName("Registered routines")
-        self.items.setMaximumHeight(68)
-        self.items.itemSelectionChanged.connect(self.select_routine)
-        choices.addWidget(self.items, 1)
         self.target_label = QLabel("Target reps")
         self.target = QSpinBox()
         self.target.setRange(1, 100)
@@ -67,15 +74,13 @@ class PatientPage(QWidget):
         self.target.valueChanged.connect(self.update_count)
         choices.addWidget(self.target_label)
         choices.addWidget(self.target)
-        self.free = QPushButton("Free count")
-        self.free.clicked.connect(self.clear_selection)
-        choices.addWidget(self.free)
+        choices.addStretch()
         body.addLayout(choices)
         self.reference = QLabel()
         self.reference.setTextFormat(Qt.TextFormat.PlainText)
         self.reference.setWordWrap(True)
         body.addWidget(self.reference)
-        self.confirm = QPushButton("Use this older demo as a squat")
+        self.confirm = Button("Use this older demo as a squat")
         self.confirm.clicked.connect(self.prepare)
         body.addWidget(self.confirm)
 
@@ -85,14 +90,17 @@ class PatientPage(QWidget):
         self.camera_preview.sample.connect(self.on_sample)
         self.camera_preview.unavailable.connect(self.unavailable)
         self.camera_preview.status.setWordWrap(True)
-        videos.addWidget(self.demo, 1)
-        videos.addWidget(self.camera_preview, 1)
+        videos.addWidget(self.camera_preview, 5)
+        right = QVBoxLayout()
+        right.addWidget(self.demo, 1)
+        self.progress = RepetitionProgress()
+        right.addWidget(self.progress, 1)
+        legend = QLabel("Green: matched   ·   Amber: above limit\nBlue: comparing   ·   Gray: not evaluated")
+        legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        legend.setWordWrap(True)
+        right.addWidget(legend)
+        videos.addLayout(right, 3)
         body.addLayout(videos, 1)
-
-        self.progress = QProgressBar()
-        self.progress.setAccessibleName("Completed repetitions")
-        self.progress.setTextVisible(False)
-        body.addWidget(self.progress)
         self.feedback = QLabel()
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         self.feedback.setWordWrap(True)
@@ -101,18 +109,19 @@ class PatientPage(QWidget):
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
         controls = QHBoxLayout()
-        back = QPushButton("Back")
-        back.clicked.connect(lambda: navigate(Page.HOME))
+        back = BackButton()
+        self.practice_back = back
+        back.clicked.connect(self.clear_selection)
         controls.addWidget(back)
         controls.addStretch()
-        self.end = QPushButton("Finish early")
+        self.end = Button("Finish early")
         self.end.clicked.connect(self.finish)
         controls.addWidget(self.end)
-        self.toggle = QPushButton()
+        self.toggle = Button()
         self.toggle.setObjectName("primaryButton")
         self.toggle.clicked.connect(self.toggle_counting)
         controls.addWidget(self.toggle)
-        layout.addLayout(controls)
+        body.addLayout(controls)
         self.repetition_completed.connect(self.record)
         state.routines_changed.connect(self.refresh)
         self.refresh()
@@ -124,13 +133,21 @@ class PatientPage(QWidget):
             item = QListWidgetItem(routine.name, self.items)
             item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
         self.items.blockSignals(False)
-        self.select_routine()
+        self.clear_selection()
 
     def clear_selection(self):
         self.items.blockSignals(True)
         self.items.clearSelection()
         self.items.blockSignals(False)
-        self.select_routine()
+        self.release_worker()
+        self.tracker = None
+        self.routine = None
+        self.ready = False
+        self.phase = "idle"
+        self.camera_ready = False
+        self.demo.select(None)
+        self.stack.setCurrentWidget(self.selection)
+        self.items.setEnabled(True)
 
     def release_worker(self):
         worker, self.worker = self.worker, None
@@ -138,21 +155,21 @@ class PatientPage(QWidget):
             worker.shutdown()
 
     def select_routine(self, retry_target=None):
+        selected = self.items.selectedItems()
+        if not selected:
+            return
         self.release_worker()
         self.tracker = None
         self.completed = 0
         self.assessments = {}
         self.phase = "idle"
         self.ready = False
-        self.stack.setCurrentWidget(self.practice)
         self.items.setEnabled(True)
-        self.free.setEnabled(True)
         self.confirm.hide()
         self.feedback.clear()
         self.hint.setText("Keep your whole body in view. A 45° camera angle works best.")
         self.toggle.show()
         self.end.hide()
-        selected = self.items.selectedItems()
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
         self.routine = next((r for r in self.state.routines if r.routine_id == routine_id), None)
         self.demo.select(self.routine)
@@ -164,11 +181,7 @@ class PatientPage(QWidget):
             self.target.setValue(self.routine.target_reps if retry_target is None else retry_target)
         self.progress.setVisible(self.routine is not None and self.routine.exercise != "other")
         self.update_count()
-        if self.routine is None:
-            self.reference.setText("Free squat count · Select a registered routine for comparison.")
-            self.toggle.setText("Start counting")
-            self.ready = True
-        elif self.routine.exercise == "other":
+        if self.routine.exercise == "other":
             self.reference.setText("Playback only until you enable tracking for this older demo.")
             self.confirm.setText("Learn movement from this demo")
             self.confirm.show()
@@ -180,6 +193,7 @@ class PatientPage(QWidget):
             self.toggle.hide()
         else:
             self.prepare()
+        self.stack.setCurrentWidget(self.practice)
         self.update_button()
 
     def prepare(self):
@@ -222,9 +236,7 @@ class PatientPage(QWidget):
             target = self.target.value()
             self.progress.setRange(0, target)
             self.progress.setValue(self.completed)
-            self.count.setText("" if self.progress.isHidden() else f"{self.completed} / {target} reps")
-        else:
-            self.count.setText("1 rep" if self.completed == 1 else f"{self.completed} reps")
+            self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
 
     def toggle_counting(self):
         if self.phase == "running":
@@ -233,11 +245,9 @@ class PatientPage(QWidget):
                 self.phase = "paused"
                 self.toggle.setText("Resume")
                 self.hint.setText("Paused. Resume from the starting pose.")
-                self.demo.player.pause()
             else:
                 self.phase = "idle"
                 self.items.setEnabled(True)
-                self.free.setEnabled(True)
                 self.toggle.setText("Start again")
                 self.hint.setText("Stopped. Starting again resets the count.")
             return
@@ -247,7 +257,6 @@ class PatientPage(QWidget):
         self.phase = "running"
         self.items.setEnabled(False)
         self.target.setEnabled(False)
-        self.free.setEnabled(False)
         motion = self.worker.motion if self.worker else None
         self.tracker = MotionTracker(motion) if motion else SquatTracker()
         self.end.setVisible(self.routine is not None)
@@ -293,6 +302,7 @@ class PatientPage(QWidget):
         if not self.worker or self.sender() != self.worker:
             return
         self.assessments[number] = result
+        self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
         if result.distance is None:
             self.feedback.setText(f"Rep {number} · Not evaluated: {result.reason}")
         else:
@@ -329,7 +339,6 @@ class PatientPage(QWidget):
         elif self.phase == "running":
             self.phase = "idle"
             self.items.setEnabled(True)
-            self.free.setEnabled(True)
 
     def hideEvent(self, event):
         self.camera_ready = False

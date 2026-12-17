@@ -45,6 +45,7 @@ class PracticeTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        self.addCleanup(QTest.qWait, 500)
         self.state = AppState(Path(directory.name))
         devices = patch("ui.camera_preview.QMediaDevices")
         devices.start().defaultVideoInput.return_value.isNull.return_value = True
@@ -147,14 +148,14 @@ class PracticeTests(unittest.TestCase):
         path = routine.video_path.with_suffix(".json")
         saved = path.read_bytes()
         page = self.page
-        self.assertTrue(page.target.isHidden())
+        self.assertFalse(page.target.isVisible())
         page.items.setCurrentRow(0)
         self.assertTrue(page.target.isVisible())
         self.assertEqual((page.target.minimum(), page.target.maximum()), (1, 100))
         self.assertEqual(page.target.value(), 7)
         page.target.setValue(2)
         self.assertEqual(page.progress.maximum(), 2)
-        self.assertEqual(page.count.text(), "0 / 2 reps")
+        self.assertEqual(page.progress.text(), "0 / 2")
         self.feed([.5])
         self.wait_for(page.toggle.isEnabled)
         self.assertNotIn("0.40", page.reference.text())
@@ -172,9 +173,9 @@ class PracticeTests(unittest.TestCase):
         self.assertTrue(page.target.isEnabled())
         self.assertEqual(page.target.value(), 2)
         page.target.setValue(4)
-        self.assertEqual(page.count.text(), "0 / 4 reps")
-        page.free.click()
-        self.assertTrue(page.target.isHidden())
+        self.assertEqual(page.progress.text(), "0 / 4")
+        page.practice_back.click()
+        self.assertFalse(page.target.isVisible())
         page.items.setCurrentRow(0)
         self.assertEqual(page.target.value(), 7)
         self.assertEqual(self.state.routines[0].target_reps, 7)
@@ -245,11 +246,10 @@ class PracticeTests(unittest.TestCase):
         self.publish()
         self.page.items.setCurrentRow(0)
         demo = self.page.demo
-        demo.play.click()
         self.wait_for(lambda: demo.player.position() > 0)
-        demo.play.click()
-        self.assertFalse(demo.player.isPlaying())
-        self.page.free.click()
+        self.assertTrue(demo.player.isPlaying())
+        self.assertEqual(demo.player.loops(), -1)
+        self.page.practice_back.click()
         self.assertTrue(demo.player.source().isEmpty())
 
     def test_routine_id_and_missing_template(self):

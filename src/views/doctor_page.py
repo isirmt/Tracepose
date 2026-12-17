@@ -2,16 +2,61 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QStandardPaths, Qt
-from PyQt6.QtGui import QKeySequence
+from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QMessageBox, QVBoxLayout, QWidget,
 )
+
+from ui.button import BackButton, Button
+from ui.page_title import PageTitle
 
 from models.app_state import AppState
 from ui.routes import Page
-from ui.pose_preview import ReviewDialog
 from views.reps_page import rep_clips
+
+
+class RoutineRow(QWidget):
+    def __init__(self, open_reps=None):
+        super().__init__()
+        self.open_reps = open_reps
+        if open_reps:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.review_hint = QWidget()
+        self.review_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        hint_layout = QHBoxLayout(self.review_hint)
+        hint_layout.setContentsMargins(0, 0, 0, 0)
+        icon = QLabel()
+        icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "clapperboard.svg"
+        icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
+        hint_layout.addWidget(icon)
+        hint_layout.addWidget(QLabel("View Reps"))
+        policy = self.review_hint.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.review_hint.setSizePolicy(policy)
+        self.review_hint.hide()
+
+    def enterEvent(self, event):
+        if self.open_reps:
+            self.review_hint.show()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.review_hint.hide()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self.open_reps and event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.open_reps()
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if self.open_reps and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.open_reps()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 class DoctorPage(QWidget):
@@ -21,28 +66,30 @@ class DoctorPage(QWidget):
         self.navigate = navigate
         self.setObjectName("styledPage")
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         actions = QVBoxLayout()
-        register = QPushButton("Register a Routine")
-        title = QLabel("Doctor")
-        title.setObjectName("heading")
+        register = Button("Record with Camera")
+        register.set_icon("video")
+        title = PageTitle("Doctor", icon="stethoscope")
         actions.addWidget(title)
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
         register.clicked.connect(self.register)
-        back = QPushButton("Back")
+        back = BackButton()
         back.clicked.connect(lambda: navigate(Page.HOME))
         actions.addStretch()
         actions.addWidget(register)
         self.video_directory = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.MoviesLocation
         )
-        open_video = QPushButton("Open Video…")
+        open_video = Button("Choose Video File")
+        open_video.set_icon("file-up")
         open_video.setShortcut(QKeySequence.StandardKey.Open)
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
         actions.addWidget(open_video)
         actions.addStretch()
-        actions.addWidget(back)
+        actions.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(actions, 2)
         column = QVBoxLayout()
         self.heading = QLabel()
@@ -69,7 +116,7 @@ class DoctorPage(QWidget):
         if filename:
             path = Path(filename)
             self.video_directory = str(path.parent)
-            # same steps as "Register a Routine", but the video comes from a file
+            # Same steps as camera recording, but the video comes from a file.
             self.state.begin_registration()
             self.state.registration.recording = path
             self.state.registration.from_file = True
@@ -79,28 +126,43 @@ class DoctorPage(QWidget):
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
         for routine in self.state.routines:
-            row = QWidget()
-            layout = QHBoxLayout(row)
             reps = len(rep_clips(routine, self.state.directory))
+            row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
+            row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
+            layout = QHBoxLayout(row)
             name = QLabel(f"{routine.name} (recommended reps: {reps})" if reps else routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
+            name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(name, 1)
-            if not routine.motion_template or not routine.motion_template.is_file():
-                info = QLabel("Video only")
-                info.setToolTip("No 3D template saved. You can still review the video.")
+            tooltip = None
+            if not reps:
+                info = QWidget()
+                info_layout = QHBoxLayout(info)
+                info_layout.setContentsMargins(0, 0, 0, 0)
+                info_layout.setSpacing(4)
+                icon = QLabel()
+                icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "triangle-exclamation-point.svg"
+                icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
+                label = QLabel("Data Wrong")
+                label.setObjectName("missingData")
+                tooltip = "No repetition videos are available for this routine."
+                info_layout.addWidget(icon)
+                info_layout.addWidget(label)
                 layout.addWidget(info)
-            if reps:
-                view = QPushButton("View Reps")
-                view.clicked.connect(lambda _, r=routine: self.view_reps(r))
-                layout.addWidget(view)
-            review = QPushButton("Review")
-            review.clicked.connect(lambda _, r=routine: self.review(r))
-            layout.addWidget(review)
-            remove = QPushButton("×")
+                layout.addSpacing(8)
+            layout.addWidget(row.review_hint)
+            remove = Button()
+            remove.setObjectName("removeRoutineButton")
+            remove.set_icon("x", 20)
+            remove.setFixedSize(40, 40)
             remove.setAccessibleName(f"Delete {routine.name}")
             remove.clicked.connect(lambda _, r=routine: self.remove(r))
             layout.addWidget(remove)
+            if tooltip:
+                row.setToolTip(tooltip)
+                for widget in row.findChildren(QWidget):
+                    widget.setToolTip(tooltip)
             item = QListWidgetItem(self.items)
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
@@ -108,11 +170,6 @@ class DoctorPage(QWidget):
     def view_reps(self, routine):
         self.state.viewing = routine
         self.navigate(Page.REPS)
-
-    def review(self, source):
-        dialog = ReviewDialog(source, self)
-        dialog.exec()
-        dialog.deleteLater()
 
     def remove(self, routine):
         answer = QMessageBox.question(self, "Delete routine", f"Delete {routine.name} and its video?")
@@ -129,6 +186,7 @@ class RoutineNamePage(QWidget):
         self.state = state
         self.navigate = navigate
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         layout.addStretch()
         layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
         self.name = QLineEdit()
@@ -137,14 +195,14 @@ class RoutineNamePage(QWidget):
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
         self.hint = QLabel()
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
-        next_button = QPushButton("Next")
+        next_button = Button("Next")
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
         self.name.returnPressed.connect(next_button.click)
         next_button.clicked.connect(self.confirm)
         layout.addWidget(next_button, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()
-        back = QPushButton("Back")
+        back = BackButton()
         back.clicked.connect(self.cancel)
         layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
 

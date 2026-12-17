@@ -5,8 +5,10 @@ from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QPushButton, QSlider, QVBoxLayout, QWidget,
+    QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget,
 )
+
+from ui.button import BackButton, Button
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -57,6 +59,7 @@ class ClippingPage(QWidget):
         self.player.positionChanged.connect(self.check_end)
         self.player.errorOccurred.connect(self.media_error)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         self.title = QLabel()
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
@@ -76,13 +79,14 @@ class ClippingPage(QWidget):
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
-        self.back = QPushButton("Retake")
+        self.back = BackButton("Retake")
         self.back.clicked.connect(self.retake)
-        self.preview = QPushButton("Play selection")
+        self.preview = Button("Play selection")
+        self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
-        self.next = QPushButton("Next")
+        self.next = Button("Next")
         self.next.clicked.connect(self.next_rep)
-        self.save = QPushButton("Finish")
+        self.save = Button("Finish")
         self.save.clicked.connect(self.submit)
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)

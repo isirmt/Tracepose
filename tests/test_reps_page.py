@@ -4,6 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
+from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtTest import QTest
 
 from models.app_state import AppState
 from ui.main_window import MainWindow
@@ -33,7 +35,7 @@ class RepsPageTest(unittest.TestCase):
             self.assertIn("Squat (recommended reps: 3)", [w.text() for w in row.findChildren(QLabel)])
             window.show()
             window.navigate(Page.DOCTOR)
-            next(b for b in row.findChildren(QPushButton) if b.text() == "View Reps").click()
+            QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
             page = window.pages[Page.REPS]
             self.assertIs(window.stack.currentWidget(), page)
             self.assertEqual(page.items.count(), 3)

@@ -3,8 +3,7 @@
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QLabel, QPushButton, QStackedWidget, QVBoxLayout, QWidget
-
+from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 class RoutineDemo(QWidget):
     def __init__(self):
@@ -22,37 +21,22 @@ class RoutineDemo(QWidget):
         self.screen = QStackedWidget()
         self.screen.addWidget(self.placeholder)
         self.screen.addWidget(self.video)
-        self.play = QPushButton("Play demo")
-        self.play.clicked.connect(self.toggle)
         self.player.errorOccurred.connect(self.error)
-        self.player.playbackStateChanged.connect(self.update_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.screen, 1)
-        layout.addWidget(self.play)
 
     def select(self, routine):
         self.player.stop()
         self.player.setSource(QUrl())
         self.source = QUrl.fromLocalFile(str(routine.video_path)) if routine else QUrl()
-        self.play.setEnabled(routine is not None)
         self.screen.setCurrentWidget(self.placeholder)
-        self.placeholder.setText("Play the doctor's demo to review one repetition." if routine else
-                                 "Select a routine to watch the demo, or count squats without scoring.")
-
-    def toggle(self):
-        if self.player.isPlaying():
-            self.player.pause()
-        else:
-            if self.player.source().isEmpty():
-                self.screen.setCurrentWidget(self.video)
-                self.player.setSource(self.source)
+        self.placeholder.setText("Select a routine to watch the demo.")
+        if routine:
+            self.screen.setCurrentWidget(self.video)
+            self.player.setSource(self.source)
             self.player.play()
 
-    def update_button(self):
-        self.play.setText("Pause demo" if self.player.isPlaying() else "Play demo")
-
     def error(self, error, message):
-        self.play.setEnabled(False)
         self.placeholder.setText(f"Cannot play demo: {message}")
         self.screen.setCurrentWidget(self.placeholder)
