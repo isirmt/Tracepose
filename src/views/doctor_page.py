@@ -116,6 +116,7 @@ class DoctorPage(QWidget):
         heading_row.addWidget(self.remove_invalid)
         column.addLayout(heading_row)
         self.items = QListWidget()
+        self.items.setObjectName("doctorRoutineList")
         column.addWidget(self.items)
         if state.load_errors:
             warning = QLabel("Some routines could not be loaded.")

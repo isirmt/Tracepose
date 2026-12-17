@@ -21,6 +21,13 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
+QListWidget#doctorRoutineList {
+    background-color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 8px;
+}
+
 QLineEdit#routineNameInput {
     font-size: 18px;
     padding: 10px 14px;
