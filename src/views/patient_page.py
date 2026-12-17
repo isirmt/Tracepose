@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QProgressBar,
+    QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -16,6 +16,7 @@ from core.squat import SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
 from ui.practice_worker import PracticeWorker
+from ui.repetition_progress import RepetitionProgress
 from ui.routine_demo import RoutineDemo
 from ui.routes import Page
 from views.practice_results import PracticeResults
@@ -61,9 +62,6 @@ class PatientPage(QWidget):
         title = PageTitle("Movement practice", icon="person-walking")
         header.addWidget(title)
         header.addStretch()
-        self.count = QLabel()
-        self.count.setObjectName("heading")
-        header.addWidget(self.count)
         body.addLayout(header)
 
         choices = QHBoxLayout()
@@ -92,14 +90,17 @@ class PatientPage(QWidget):
         self.camera_preview.sample.connect(self.on_sample)
         self.camera_preview.unavailable.connect(self.unavailable)
         self.camera_preview.status.setWordWrap(True)
-        videos.addWidget(self.demo, 1)
-        videos.addWidget(self.camera_preview, 1)
+        videos.addWidget(self.camera_preview, 5)
+        right = QVBoxLayout()
+        right.addWidget(self.demo, 1)
+        self.progress = RepetitionProgress()
+        right.addWidget(self.progress, 1)
+        legend = QLabel("Green: matched   ·   Amber: above limit\nBlue: comparing   ·   Gray: not evaluated")
+        legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        legend.setWordWrap(True)
+        right.addWidget(legend)
+        videos.addLayout(right, 3)
         body.addLayout(videos, 1)
-
-        self.progress = QProgressBar()
-        self.progress.setAccessibleName("Completed repetitions")
-        self.progress.setTextVisible(False)
-        body.addWidget(self.progress)
         self.feedback = QLabel()
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         self.feedback.setWordWrap(True)
@@ -235,9 +236,7 @@ class PatientPage(QWidget):
             target = self.target.value()
             self.progress.setRange(0, target)
             self.progress.setValue(self.completed)
-            self.count.setText("" if self.progress.isHidden() else f"{self.completed} / {target} reps")
-        else:
-            self.count.setText("1 rep" if self.completed == 1 else f"{self.completed} reps")
+            self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
 
     def toggle_counting(self):
         if self.phase == "running":
@@ -303,6 +302,7 @@ class PatientPage(QWidget):
         if not self.worker or self.sender() != self.worker:
             return
         self.assessments[number] = result
+        self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
         if result.distance is None:
             self.feedback.setText(f"Rep {number} · Not evaluated: {result.reason}")
         else:
