@@ -12,6 +12,8 @@ from ui.button import BackButton, Button
 from ui.page_title import PageTitle
 
 from core.motion_tracker import MotionTracker
+from core.practice import rep_encouragement
+from core.score_history import ScoreHistory
 from core.routine_validation import routine_problem
 from core.squat import SquatTracker
 from models.app_state import AppState
@@ -205,6 +207,7 @@ class PatientPage(QWidget):
         self.ready = False
         self.items.setEnabled(True)
         self.feedback.clear()
+        self.feedback.hide()
         self.hint.setText("Keep your whole body in view. A 45° camera angle works best.")
         self.end.hide()
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
@@ -213,6 +216,7 @@ class PatientPage(QWidget):
         self.target.setEnabled(True)
         if self.routine:
             # The saved value only seeds this session. Never edit the shared routine.
+            self.history = ScoreHistory(self.state.directory, routine_id)
             self.target.setValue(self.routine.target_reps if retry_target is None else retry_target)
         self.progress.setVisible(self.routine is not None and self.routine.exercise != "other")
         self.update_count()
@@ -307,11 +311,12 @@ class PatientPage(QWidget):
             return
         self.assessments[number] = result
         self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
-        if result.distance is None:
-            self.feedback.setText(f"Rep {number} · Not evaluated: {result.reason}")
-        else:
-            label = "Matched" if result.matched(self.routine.dtw_threshold) else "Above limit"
-            self.feedback.setText(f"Rep {number} · {label} · DTW {result.distance:.4f}")
+        threshold = self.routine.dtw_threshold
+        latest = max(self.assessments)
+        score = self.assessments[latest].score(threshold)
+        label = "Not evaluated" if score is None else f"{score}/100"
+        self.feedback.setText(f"Rep {latest} · {label} · {rep_encouragement(score)}")
+        self.feedback.show()
         self.show_results_if_ready()
 
     def finish(self):
@@ -327,7 +332,8 @@ class PatientPage(QWidget):
             return
         self.phase = "results"
         ordered = [self.assessments[i] for i in range(1, self.completed + 1)]
-        self.results.display(self.routine, ordered, self.target.value())
+        self.history.record_session(a.score(self.routine.dtw_threshold) for a in ordered)
+        self.results.display(self.routine, ordered, self.target.value(), self.history)
         self.release_worker()
         self.camera_ready = False
         self.stack.setCurrentWidget(self.results)

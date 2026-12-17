@@ -7,8 +7,9 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import Button
+from ui.score_chart import ScoreChart
 
-from core.practice import summarize
+from core.practice import encouragement, rep_encouragement, summarize
 
 
 class PracticeResults(QWidget):
@@ -25,10 +26,12 @@ class PracticeResults(QWidget):
         self.summary.setObjectName("practiceSummary")
         self.summary.setWordWrap(True)
         layout.addWidget(self.summary)
-        self.table = QTableWidget(0, 4)
+        self.chart = ScoreChart()
+        layout.addWidget(self.chart, 1)
+        self.table = QTableWidget(0, 6)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
-        self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Details"])
+        self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Feedback", "Details"])
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -47,16 +50,22 @@ class PracticeResults(QWidget):
         buttons.addWidget(self.retry)
         layout.addLayout(buttons)
 
-    def display(self, routine, results, target_reps):
+    def display(self, routine, results, target_reps, history):
         threshold = routine.dtw_threshold
         summary = summarize(results, threshold)
         status = "Target reached" if len(results) == target_reps else "Ended early"
         self.title.setText(f"{status}  ·  {routine.name}")
         rate = "—" if summary.rate is None else f"{summary.rate:.0%}"
+        best = "—" if history.best is None else f"{history.best:.2f}/100"
+        average = "?" if history.average is None else f"{history.average:.2f}/100"
+        comment = encouragement(history.average, history.previous_best)
+        self.chart.display(history)
         self.summary.setText(
             f"Completed  {len(results)} / {target_reps}     Match rate  {rate}\n"
             f"Matched  {summary.matched}     Above limit  {summary.missed}     "
             f"Not evaluated  {summary.unavailable}"
+            f"\nSession average  {average}     Best average  {best}     {comment}"
+            + ("" if history.available else "\nHistory unavailable or incomplete. Scores may not be saved.")
         )
         self.table.setRowCount(len(results))
         for row, result in enumerate(results):
@@ -64,7 +73,10 @@ class PracticeResults(QWidget):
             label = "Not evaluated"
             if result.distance is not None:
                 label = "Matched" if result.matched(threshold) else "Above limit"
-            for col, value in enumerate((str(row + 1), distance, label, result.reason)):
+            score = result.score(threshold)
+            points = "—" if score is None else f"{score}/100"
+            values = (str(row + 1), distance, label, points, rep_encouragement(score), result.reason)
+            for col, value in enumerate(values):
                 self.table.setItem(row, col, QTableWidgetItem(value))
         self.table.scrollToTop()
         self.note.setText(

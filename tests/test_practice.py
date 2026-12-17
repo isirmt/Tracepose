@@ -11,7 +11,8 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from core.pose_sequence import SequenceBuilder
-from core.practice import Assessment, summarize
+from core.practice import Assessment, encouragement, summarize
+from core.score_history import ScoreHistory
 from models.app_state import AppState, Routine
 from views.patient_page import PatientPage
 
@@ -122,6 +123,24 @@ class PracticeTests(unittest.TestCase):
         self.feed([0.5])
         self.wait_for(lambda: self.page.phase == "running")
 
+    def test_score_history_per_demo(self):
+        directory = self.state.directory
+        first = ScoreHistory(directory, "demo")
+        first.record_session([100, 60, None])
+        again = ScoreHistory(directory, "demo")
+        self.assertEqual(again.scores, [80])
+        again.record_session([81, 82])
+        self.assertEqual(again.scores, [80, 81.5])
+        self.assertIn("New best", encouragement(again.average, again.previous_best))
+        third = ScoreHistory(directory, "demo")
+        third.record_session([100, 63])
+        self.assertEqual(third.best, 81.5)
+        self.assertIn("Matched your best", encouragement(third.average, third.previous_best))
+        empty = ScoreHistory(directory, "demo")
+        empty.record_session([None])
+        self.assertEqual(empty.scores, [80, 81.5, 81.5])
+        self.assertEqual(ScoreHistory(directory, "other").scores, [])
+
     def test_target_and_ordered_results(self):
         self.publish()
         page = self.page
@@ -137,8 +156,14 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual([table.item(i, 2).text() for i in range(3)],
                          ["Matched", "Above limit", "Not evaluated"])
         self.assertIn("50%", page.results.summary.text())
+        self.assertEqual(table.item(2, 3).text(), "—")
+        self.assertIn("Great start", page.results.summary.text())
+        expected = sum(page.assessments[i].score(page.routine.dtw_threshold) for i in (1, 2)) / 2
+        self.assertEqual(page.results.chart.history.scores, [expected])
+        self.assertFalse(page.results.chart.grab().isNull())
         self.assertIsNone(page.worker)
         page.results.retry.click()
+        self.assertEqual(page.history.start, 1)
         self.assertEqual(page.completed, 0)
         self.assertEqual(page.progress.value(), 0)
         self.assertIsNotNone(page.routine)

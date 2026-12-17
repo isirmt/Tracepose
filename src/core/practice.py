@@ -30,6 +30,35 @@ class Assessment:
     def matched(self, threshold):
         return self.distance is not None and self.distance <= threshold
 
+    def score(self, threshold):
+        """Map zero distance to 100 and the routine's match limit to 80."""
+        if self.distance is None:
+            return None
+        points = round(100 / (1 + self.distance / threshold / 4))
+        return min(points, 79) if not self.matched(threshold) else points
+
+
+def encouragement(score, previous_best):
+    if score is None:
+        return "Good effort! Let's try again."
+    if previous_best is None:
+        return "Great start!"
+    if score > previous_best:
+        return "New best! Great effort!"
+    if score == previous_best:
+        return "Matched your best! Well done!"
+    return rep_encouragement(score)
+
+
+def rep_encouragement(score):
+    if score is None:
+        return "Good effort! Let's try again."
+    if score >= 90:
+        return "Excellent match!"
+    if score >= 80:
+        return "Nice work matching the demo!"
+    return "Keep practicing at your own pace!"
+
 
 def assess(reference, sequence):
     try:
