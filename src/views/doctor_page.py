@@ -92,8 +92,20 @@ class DoctorPage(QWidget):
         actions.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(actions, 2)
         column = QVBoxLayout()
+        heading_row = QHBoxLayout()
         self.heading = QLabel()
-        column.addWidget(self.heading)
+        heading_row.addWidget(self.heading)
+        heading_row.addStretch()
+        self.remove_invalid = Button("Delete Data Wrong")
+        self.remove_invalid.setObjectName("removeInvalidRoutines")
+        self.remove_invalid.set_icon("trash")
+        self.remove_invalid.setToolTip("Delete all routines without repetition videos")
+        self.remove_invalid.clicked.connect(self.remove_invalid_routines)
+        policy = self.remove_invalid.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.remove_invalid.setSizePolicy(policy)
+        heading_row.addWidget(self.remove_invalid)
+        column.addLayout(heading_row)
         self.items = QListWidget()
         column.addWidget(self.items)
         if state.load_errors:
@@ -125,8 +137,10 @@ class DoctorPage(QWidget):
     def refresh(self):
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
+        has_invalid = False
         for routine in self.state.routines:
             reps = len(rep_clips(routine, self.state.directory))
+            has_invalid |= not bool(reps)
             row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
             row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
@@ -166,6 +180,28 @@ class DoctorPage(QWidget):
             item = QListWidgetItem(self.items)
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
+        self.remove_invalid.setVisible(has_invalid)
+
+    def remove_invalid_routines(self):
+        routines = [r for r in self.state.routines if not rep_clips(r, self.state.directory)]
+        if not routines:
+            return
+        answer = QMessageBox.question(
+            self, "Delete Data Wrong routines",
+            f"Delete {len(routines)} routine(s) without repetition videos and their saved data?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        for routine in routines:
+            if rep_clips(routine, self.state.directory):
+                continue
+            try:
+                self.state.delete_routine(routine.routine_id)
+            except OSError as error:
+                QMessageBox.warning(self, "Deletion error", f"Could not delete {routine.name}: {error}")
+                break
 
     def view_reps(self, routine):
         self.state.viewing = routine

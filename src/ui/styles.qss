@@ -71,6 +71,17 @@ QPushButton#removeRoutineButton:hover {
     background-color: #fce9ed;
 }
 
+QPushButton#removeInvalidRoutines {
+    background-color: #fce8eb;
+    color: #881c39;
+    border: none;
+    font-weight: bold;
+}
+
+QPushButton#removeInvalidRoutines:hover {
+    background-color: #f8d5dc;
+}
+
 QPushButton#targetArrow {
     background-color: transparent;
     border: none;
