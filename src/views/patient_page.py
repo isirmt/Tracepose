@@ -113,9 +113,11 @@ class PatientPage(QWidget):
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
         self.feedback.setWordWrap(True)
         body.addWidget(self.feedback)
+        self.feedback.hide()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
+        self.hint.hide()
         controls = QHBoxLayout()
         back = BackButton()
         self.practice_back = back

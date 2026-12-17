@@ -18,9 +18,11 @@ class CameraPreview(LivePreview):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        self.status.hide()
         device = QMediaDevices.defaultVideoInput()
         if device.isNull():
             self.status.setText("No camera found. Connect a camera and go back to retry.")
+            self.status.show()
             self.unavailable.emit()
             return
         self.camera = QCamera(device, self)
@@ -37,6 +39,7 @@ class CameraPreview(LivePreview):
     def error(self, message):
         if self.worker and self.sender() == self.worker:
             super().error(message)
+            self.status.show()
             self.unavailable.emit()
 
     def hideEvent(self, event) -> None:
@@ -56,4 +59,5 @@ class CameraPreview(LivePreview):
         if self.camera and self.sender() == self.camera:
             self._release()
             self.status.setText(f"Unable to start camera: {error_string}")
+            self.status.show()
             self.unavailable.emit()
