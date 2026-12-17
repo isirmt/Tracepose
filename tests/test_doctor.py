@@ -71,6 +71,7 @@ class DoctorFlow(unittest.TestCase):
             self.assertEqual(doctor.items.count(), 1)
             routine, = AppState(root).routines
             self.assertEqual(routine.name, "Knee Raise (Rep: 1)")
+            self.assertEqual(routine.exercise, "auto")
             self.assertEqual(patient.items.item(0).data(Qt.ItemDataRole.UserRole), routine.routine_id)
             frames = read_frames(str(routine.video_path))
             self.assertAlmostEqual(next(frames)["duration"], 1, delta=0.05)

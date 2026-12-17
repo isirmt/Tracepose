@@ -1,4 +1,5 @@
 """Doctor preview and frame-by-frame review. Only coordinates are cached."""
+import logging
 from pathlib import Path
 from queue import Empty, Queue
 from time import monotonic_ns
@@ -14,7 +15,8 @@ from PyQt6.QtWidgets import (
 )
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
-from core.pose_sequence import video_results
+from core.motion_profile import JOINT_NAMES, PROFILE_VERSION, extract_motion_profile
+from core.pose_sequence import PoseSequence, SequenceBuilder, video_results
 from models.app_state import Routine
 
 BONES = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
@@ -37,11 +39,13 @@ class PoseWorker(QThread):
     preview = pyqtSignal(object, object)
     progress = pyqtSignal(str)
     analyzed = pyqtSignal(object)
+    profiled = pyqtSignal(object)
     failed = pyqtSignal(str)
 
-    def __init__(self, path=None):
+    def __init__(self, path=None, template=None):
         super().__init__()
         self.path = path
+        self.template = template
         self.frames = Queue(maxsize=1)
 
     def run(self):
@@ -73,13 +77,35 @@ class PoseWorker(QThread):
 
     def analyze(self, detector):
         poses = []
-        for _, result, _ in video_results(self.path, detector):
+        builder = None
+        if self.template and self.template.is_file():
+            try:
+                sequence = PoseSequence.load(self.template)
+                profile = sequence.metadata.get("motion_profile")
+                if not isinstance(profile, dict) or profile.get("version") != PROFILE_VERSION:
+                    profile = extract_motion_profile(sequence)
+                self.profiled.emit(profile)
+            except Exception:
+                logging.exception("Cannot review motion profile")
+                self.profiled.emit({"reason": "Cannot read this skeleton template."})
+        else:
+            # Reuse this review's inference for video-only clips. Do not write back.
+            builder = SequenceBuilder()
+        for timestamp, result, _ in video_results(self.path, detector):
             if self.isInterruptionRequested():
                 return
             poses.append(image_joints(result))
+            if builder is not None:
+                builder.append(timestamp, result)
             if len(poses) % 10 == 0:
                 self.progress.emit(f"Analyzing frame {len(poses)}...")
         self.analyzed.emit(poses)
+        if builder is not None:
+            try:
+                self.profiled.emit(extract_motion_profile(builder.finish()))
+            except Exception:
+                logging.exception("Cannot profile video-only clip")
+                self.profiled.emit({"reason": "Cannot analyze this movement."})
 
     def shutdown(self):
         self.requestInterruption()
@@ -193,6 +219,16 @@ class ReviewDialog(QDialog):
             controls.addWidget(widget)
         layout = QVBoxLayout(self)
         layout.addWidget(self.view, 1)
+        profile_row = QHBoxLayout()
+        self.profile_label = QLabel("Analyzing motion…")
+        self.profile_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.profile_label.setWordWrap(True)
+        profile_row.addWidget(self.profile_label, 1)
+        self.turn = QPushButton("Show turning pose")
+        self.turn.hide()
+        self.turn.clicked.connect(self.show_turn)
+        profile_row.addWidget(self.turn)
+        layout.addLayout(profile_row)
         if isinstance(source, Routine) and source.live_counts:
             received, total, detected, complete = source.live_counts
             summary = QLabel(f"Live (before trimming) | Received {received} | "
@@ -204,8 +240,9 @@ class ReviewDialog(QDialog):
         self.rgb = None
         self.view.status.setText("Analyzing...")
         self.show_frame(0)
-        self.worker = PoseWorker(path)
+        self.worker = PoseWorker(path, source.motion_template if isinstance(source, Routine) else None)
         if self.rgb is None:
+            self.profile_label.hide()
             self.view.status.setText("Cannot open this video. Check the file or try another format.")
             self.play.setEnabled(False)
             self.slider.setEnabled(False)
@@ -214,7 +251,38 @@ class ReviewDialog(QDialog):
         self.worker.progress.connect(self.view.status.setText)
         self.worker.failed.connect(self.view.status.setText)
         self.worker.analyzed.connect(self.ready)
+        self.worker.profiled.connect(self.show_profile)
         self.worker.start()
+
+    def show_profile(self, profile):
+        if profile.get("status") != "ok":
+            self.profile_label.setText(f"Motion profile unavailable · {profile.get('reason', 'Invalid data')}")
+            return
+        try:
+            names = ", ".join(JOINT_NAMES[j] for j in profile["joint_ids"])
+            excluded = ", ".join(JOINT_NAMES[j] for j in profile["excluded_ids"])
+            turns = profile["turns"]
+            self.turn_frames = [int(p["frame"]) for p in turns]
+            self.turn_frame = self.turn_frames[0]
+            times = "   →   ".join(f"{p['timestamp_ms'] / 1000:.2f} s" for p in turns)
+            duration = profile["duration_ms"] / 1000
+        except (KeyError, TypeError, ValueError):
+            self.profile_label.setText("Invalid motion profile.")
+            return
+        text = f"Start 0.00 s   →   {times}   →   End {duration:.2f} s\nActive joints: {names}"
+        if len(turns) > 1:
+            self.turn.setText("Next key pose")
+        if excluded:
+            text += f"\nInsufficient tracking: {excluded}"
+        self.profile_label.setText(text)
+        self.turn.show()
+
+    def show_turn(self):
+        if self.timer.isActive():
+            self.toggle()
+        self.slider.setValue(self.turn_frame)
+        index = self.turn_frames.index(self.turn_frame)
+        self.turn_frame = self.turn_frames[(index + 1) % len(self.turn_frames)]
 
     def ready(self, poses):
         self.poses = poses
