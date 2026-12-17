@@ -10,7 +10,7 @@ from PyQt6.QtCore import QObject, QStandardPaths, pyqtSignal
 
 
 DEFAULT_REPS = 10
-DEFAULT_THRESHOLD = 0.50
+DEFAULT_THRESHOLD = 0.30
 
 
 @dataclass

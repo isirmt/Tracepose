@@ -72,7 +72,7 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertEqual([r.name for r in state.routines], ["Squat copy"])
             loaded, = AppState(Path(folder)).routines
             self.assertEqual((loaded.exercise, loaded.target_reps, loaded.dtw_threshold),
-                             ("auto", 10, 0.50))
+                             ("auto", 10, 0.30))
             self.assertEqual(doctor.items.count(), 1)
             saved = video_seconds(state.routines[0].video_path)
             self.assertAlmostEqual(saved, total / 2000, delta=0.6)

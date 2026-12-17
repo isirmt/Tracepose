@@ -1,7 +1,8 @@
 """Free squat counting and routine-based practice with asynchronous DTW."""
 from collections.abc import Callable
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QSize, QThreadPool, Qt, pyqtSignal
+from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
@@ -17,6 +18,7 @@ from ui.camera_preview import CameraPreview
 from ui.practice_worker import PracticeWorker
 from ui.repetition_progress import RepetitionProgress
 from ui.routine_demo import RoutineDemo
+from ui.routine_thumbnails import ThumbnailTask
 from ui.routes import Page
 from views.practice_results import PracticeResults
 from views.reps_page import rep_clips
@@ -32,6 +34,8 @@ class PatientPage(QWidget):
         self.worker = None
         self.routine = None
         self.camera_ready = False
+        self.thumbnail_generation = 0
+        self.thumbnail_tasks = {}
         self.stack = QStackedWidget()
         self.selection = QWidget()
         self.practice = QWidget()
@@ -51,6 +55,7 @@ class PatientPage(QWidget):
         selection_layout.addWidget(PageTitle("Movement practice", icon="person-walking"))
         self.items = QListWidget()
         self.items.setAccessibleName("Registered routines")
+        self.items.setIconSize(QSize(72, 72))
         self.items.itemSelectionChanged.connect(self.select_routine)
         selection_layout.addWidget(self.items, 1)
         selection_back = BackButton()
@@ -120,15 +125,45 @@ class PatientPage(QWidget):
         self.refresh()
 
     def refresh(self):
+        self.thumbnail_generation += 1
+        generation = self.thumbnail_generation
+        thumbnails = []
         self.items.blockSignals(True)
         self.items.clear()
         for routine in self.state.routines:
-            if not rep_clips(routine, self.state.directory):
+            clips = rep_clips(routine, self.state.directory)
+            if not clips:
                 continue
             item = QListWidgetItem(routine.name, self.items)
             item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
+            item.setSizeHint(QSize(0, 88))
+            thumbnails.append((routine, clips))
         self.items.blockSignals(False)
         self.clear_selection()
+        if thumbnails:
+            task = ThumbnailTask(generation, thumbnails)
+            self.thumbnail_tasks[generation] = task
+            task.signals.ready.connect(self.thumbnail_ready)
+            task.signals.finished.connect(self.thumbnail_finished)
+            QThreadPool.globalInstance().start(task)
+
+    def thumbnail_ready(self, generation, routine_id, image):
+        if generation != self.thumbnail_generation:
+            return
+        for index in range(self.items.count()):
+            item = self.items.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) == routine_id:
+                side = min(image.width(), image.height())
+                image = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side)
+                pixmap = QPixmap.fromImage(image).scaled(
+                    self.items.iconSize(), Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                item.setIcon(QIcon(pixmap))
+                break
+
+    def thumbnail_finished(self, generation):
+        self.thumbnail_tasks.pop(generation, None)
 
     def clear_selection(self):
         self.items.blockSignals(True)
