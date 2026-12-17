@@ -1,6 +1,7 @@
 """Offline DTW on completed repetitions. Detection is independent of comparability."""
 
 from dataclasses import dataclass
+from math import exp
 
 from .compare_recordings import interval_features
 from .dtw import calculate_dtw
@@ -31,11 +32,15 @@ class Assessment:
         return self.distance is not None and self.distance <= threshold
 
     def score(self, threshold):
-        """Map zero distance to 100 and the routine's match limit to 80."""
+        """At the default limit, score 99 at 0.10 and spread 0.15 to 0.25 over 35 points."""
         if self.distance is None:
             return None
-        points = round(100 / (1 + self.distance / threshold / 4))
-        return min(points, 79) if not self.matched(threshold) else points
+        ratio = self.distance / threshold
+        if ratio <= 1:
+            # Quadratic through (1/3, 99), (2/3, 74) and (1, 29).
+            return min(100, round(104 + 15 * ratio - 90 * ratio ** 2))
+        # Continue with the same slope at the limit and taper toward zero.
+        return round(29 * exp(-(ratio - 1) * 165 / 29))
 
 
 def encouragement(score, previous_best):

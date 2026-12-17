@@ -59,6 +59,9 @@ class PracticeResults(QWidget):
         best = "—" if history.best is None else f"{history.best:.2f}/100"
         average = "?" if history.average is None else f"{history.average:.2f}/100"
         comment = encouragement(history.average, history.previous_best)
+        if history.average is not None and history.start:
+            delta = history.average - history.scores[history.start - 1]
+            average += f" ({delta:+.2f} vs last)"
         self.chart.display(history)
         self.summary.setText(
             f"Completed  {len(results)} / {target_reps}     Match rate  {rate}\n"

@@ -40,7 +40,7 @@ class ScoreChart(QWidget):
             return
         bottom = self.height() - 40
         scale = (bottom - 34) / 100
-        for value in (0, 50, 100):
+        for value in (0, 20, 40, 60, 80, 100):
             y = round(bottom - scale * value)
             painter.setPen(ink)
             painter.drawText(6, y + 5, str(value))

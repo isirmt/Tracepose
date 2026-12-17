@@ -15,12 +15,13 @@ class ScoreHistory:
         try:
             directory.mkdir(parents=True, exist_ok=True)
             with closing(self.connect()) as db:
-                db.execute("""CREATE TABLE IF NOT EXISTS session_scores (
+                # Legacy averages cannot be rescored without individual distances.
+                db.execute("""CREATE TABLE IF NOT EXISTS session_scores_quadratic_v1 (
                     id INTEGER PRIMARY KEY, routine TEXT NOT NULL,
                     recorded_at TEXT DEFAULT CURRENT_TIMESTAMP, points REAL NOT NULL
                 )""")
                 self.scores = [row[0] for row in db.execute(
-                    "SELECT points FROM session_scores WHERE routine = ? ORDER BY id", (routine_id,)
+                    "SELECT points FROM session_scores_quadratic_v1 WHERE routine = ? ORDER BY id", (routine_id,)
                 )]
             self.best = max(self.scores, default=None)
         except (OSError, sqlite3.Error):
@@ -40,7 +41,7 @@ class ScoreHistory:
         if self.available:
             try:
                 with closing(self.connect()) as db:
-                    db.execute("INSERT INTO session_scores (routine, points) VALUES (?, ?)",
+                    db.execute("INSERT INTO session_scores_quadratic_v1 (routine, points) VALUES (?, ?)",
                                (self.routine_id, score))
             except sqlite3.Error:
                 self.available = False
