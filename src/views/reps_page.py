@@ -4,8 +4,9 @@ import filecmp
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from ui.clickable_list import ClickableList
 from ui.routes import Page
 
 
@@ -44,7 +45,7 @@ class RepsPage(QWidget):
         self.title.setObjectName("heading")
         layout.addWidget(self.title)
         row = QHBoxLayout()
-        self.items = QListWidget()
+        self.items = ClickableList()
         self.items.currentRowChanged.connect(self.play)
         self.items.itemClicked.connect(lambda _: self.play(self.items.currentRow()))  # replay
         row.addWidget(self.items, 1)
