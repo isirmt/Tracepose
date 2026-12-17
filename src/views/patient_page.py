@@ -246,7 +246,6 @@ class PatientPage(QWidget):
                 self.phase = "paused"
                 self.toggle.setText("Resume")
                 self.hint.setText("Paused. Resume from the starting pose.")
-                self.demo.player.pause()
             else:
                 self.phase = "idle"
                 self.items.setEnabled(True)

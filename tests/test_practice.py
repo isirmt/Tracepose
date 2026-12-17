@@ -45,6 +45,7 @@ class PracticeTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
+        self.addCleanup(QTest.qWait, 500)
         self.state = AppState(Path(directory.name))
         devices = patch("ui.camera_preview.QMediaDevices")
         devices.start().defaultVideoInput.return_value.isNull.return_value = True
@@ -245,10 +246,9 @@ class PracticeTests(unittest.TestCase):
         self.publish()
         self.page.items.setCurrentRow(0)
         demo = self.page.demo
-        demo.play.click()
         self.wait_for(lambda: demo.player.position() > 0)
-        demo.play.click()
-        self.assertFalse(demo.player.isPlaying())
+        self.assertTrue(demo.player.isPlaying())
+        self.assertEqual(demo.player.loops(), -1)
         self.page.practice_back.click()
         self.assertTrue(demo.player.source().isEmpty())
 
