@@ -1,11 +1,24 @@
 """Circular progress with one segment per repetition."""
 
-from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
 
+from ui.button import Button
+
+PROGRESS_COLORS = {
+    "not_started": "#e2e8eb",
+    "comparing": "#73a9c1",
+    "not_evaluated": "#8997a0",
+    "matched": "#16866a",
+    "above_limit": "#b45309",
+}
+
 
 class RepetitionProgress(QWidget):
+    increase_requested = pyqtSignal()
+    decrease_requested = pyqtSignal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._target = 1
@@ -14,7 +27,24 @@ class RepetitionProgress(QWidget):
         self._threshold = 0.0
         self.setMinimumSize(120, 120)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.increase = Button(parent=self, rounded=False)
+        self.decrease = Button(parent=self, rounded=False)
+        for button, icon, name in ((self.increase, "chevron-up", "Increase target repetitions"),
+                                   (self.decrease, "chevron-down", "Decrease target repetitions")):
+            button.setObjectName("targetArrow")
+            button.setFixedSize(28, 24)
+            button.set_icon(icon, 24)
+            button.setAccessibleName(name)
+            button.setToolTip(name)
+        self.increase.clicked.connect(self.increase_requested.emit)
+        self.decrease.clicked.connect(self.decrease_requested.emit)
         self._update_accessibility()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        center_x, center_y = self.width() // 2, self.height() // 2
+        self.increase.move(center_x - 14, center_y - 46)
+        self.decrease.move(center_x - 14, center_y + 22)
 
     def setRange(self, minimum, maximum):
         self._target = max(1, maximum)
@@ -60,15 +90,15 @@ class RepetitionProgress(QWidget):
         for index in range(self._target):
             result = self._assessments.get(index + 1)
             if index >= self._completed:
-                color = "#e2e8eb"
+                color = PROGRESS_COLORS["not_started"]
             elif result is None:
-                color = "#73a9c1"
+                color = PROGRESS_COLORS["comparing"]
             elif result.distance is None:
-                color = "#8997a0"
+                color = PROGRESS_COLORS["not_evaluated"]
             elif result.matched(self._threshold):
-                color = "#16866a"
+                color = PROGRESS_COLORS["matched"]
             else:
-                color = "#b45309"
+                color = PROGRESS_COLORS["above_limit"]
             painter.setPen(QPen(QColor(color), thickness, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
             start = 90.0 - index * segment - gap / 2
             painter.drawArc(circle, round(start * 16), -round((segment - gap) * 16))

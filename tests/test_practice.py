@@ -94,6 +94,26 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(self.page.items.count(), 1)
         self.assertEqual(self.page.items.item(0).text(), "Demo")
 
+    def test_feet_warning_requires_sustained_missing_and_clears(self):
+        self.publish()
+        self.page.items.setCurrentRow(0)
+        self.app.processEvents()
+        camera_before = self.page.camera_preview.geometry()
+        missing = pose()
+        missing.pose_landmarks[0][27].visibility = 0.0
+        self.page.on_sample(0, missing)
+        for ms in (300, 600, 900, 1200, 1499):
+            self.page.on_sample(ms, missing)
+        self.assertTrue(self.page.feet_warning.isHidden())
+        self.page.on_sample(1500, missing)
+        self.assertFalse(self.page.feet_warning.isHidden())
+        self.app.processEvents()
+        self.assertEqual(self.page.camera_preview.geometry(), camera_before)
+        self.assertEqual(self.page.warning_animation.loopCount(), -1)
+        self.page.on_sample(1550, pose())
+        self.assertTrue(self.page.feet_warning.isHidden())
+        self.assertIsNone(self.page.feet_missing_since)
+
     def start(self):
         self.page.items.setCurrentRow(0)
         self.feed([0.5])
@@ -156,10 +176,14 @@ class PracticeTests(unittest.TestCase):
         path = routine.video_path.with_suffix(".json")
         saved = path.read_bytes()
         page = self.page
-        self.assertFalse(page.target.isVisible())
+        self.assertFalse(page.progress.isVisible())
         page.items.setCurrentRow(0)
-        self.assertTrue(page.target.isVisible())
+        self.assertTrue(page.progress.isVisible())
         self.assertEqual((page.target.minimum(), page.target.maximum()), (1, 100))
+        self.assertEqual(page.target.value(), 7)
+        page.progress.increase.click()
+        self.assertEqual(page.target.value(), 8)
+        page.progress.decrease.click()
         self.assertEqual(page.target.value(), 7)
         page.target.setValue(2)
         self.assertEqual(page.progress.maximum(), 2)
@@ -179,7 +203,7 @@ class PracticeTests(unittest.TestCase):
         page.target.setValue(4)
         self.assertEqual(page.progress.text(), "0 / 4")
         page.practice_back.click()
-        self.assertFalse(page.target.isVisible())
+        self.assertFalse(page.progress.isVisible())
         page.items.setCurrentRow(0)
         self.assertEqual(page.target.value(), 7)
         self.assertEqual(self.state.routines[0].target_reps, 7)
