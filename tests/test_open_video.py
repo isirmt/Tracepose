@@ -54,6 +54,8 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertIs(window.stack.currentWidget(), clip)  # trimming page, not the camera
             self.assertEqual(clip.back.text(), "Back")
             self.wait_until(lambda: clip.start.maximum() > 0)
+            self.wait_until(lambda: len(clip.timeline.frames) > 0)
+            self.assertEqual(clip.timeline.duration, clip.start.maximum())
 
             click(clip, "Back")                                 # going back keeps the video
             self.assertIs(window.stack.currentWidget(), name)
