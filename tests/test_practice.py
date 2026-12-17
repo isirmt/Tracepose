@@ -90,6 +90,9 @@ class PracticeTests(unittest.TestCase):
         self.publish()
         invalid = Routine("missing", "Unavailable", self.state.directory / "missing.mp4")
         self.state._routines[invalid.routine_id] = invalid
+        clips = self.state.directory / "reps" / invalid.routine_id
+        clips.mkdir(parents=True)
+        (clips / "rep1.mp4").write_bytes(b"video")
         self.state.routines_changed.emit()
         self.assertEqual(self.page.items.count(), 1)
         self.assertEqual(self.page.items.item(0).text(), "Demo")
@@ -221,7 +224,7 @@ class PracticeTests(unittest.TestCase):
         self.assertIn("1 / 5", self.page.results.summary.text())
         self.assertNotIn("%", self.page.results.summary.text())
 
-    def test_old_routine_is_prepared_and_does_not_write_back(self):
+    def test_old_routine_without_template_is_hidden_and_not_modified(self):
         routine = self.publish(template=False)
         path = routine.video_path.with_suffix(".json")
         original = json.dumps({"name": "Old"})
@@ -233,16 +236,14 @@ class PracticeTests(unittest.TestCase):
         page = PatientPage(state, lambda _: None)
         self.addCleanup(page.close)
         page.show()
-        with patch("core.practice.extract_sequence", return_value=reference()) as extract:
-            page.items.setCurrentRow(0)
-            self.wait_for(lambda: page.ready)
-            extract.assert_called_once()
+        self.assertEqual(page.items.count(), 0)
         self.assertEqual(path.read_text(), original)
         self.assertFalse(path.with_suffix(".template").exists())
 
     def test_switch_while_extracting_ignores_old_reference(self):
-        self.publish(template=False)
+        first = self.publish()
         self.publish(exercise="other")
+        first.motion_template.unlink()
         entered = Event()
 
         def slow_load(path, *, cancelled):

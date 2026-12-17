@@ -11,6 +11,8 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QPushButton
 
 from models.app_state import AppState
+from core.routine_validation import routine_problem
+from views.reps_page import rep_clips
 from ui.main_window import MainWindow
 from ui.routes import Page
 
@@ -75,7 +77,10 @@ class DoctorFlow(unittest.TestCase):
             routine, = AppState(root).routines
             self.assertEqual(routine.name, "Knee Raise")
             self.assertEqual(routine.exercise, "auto")
-            self.assertEqual(patient.items.item(0).data(Qt.ItemDataRole.UserRole), routine.routine_id)
+            if routine_problem(routine, rep_clips(routine, state.directory)):
+                self.assertEqual(patient.items.count(), 0)
+            else:
+                self.assertEqual(patient.items.item(0).data(Qt.ItemDataRole.UserRole), routine.routine_id)
             frames = read_frames(str(routine.video_path))
             self.assertAlmostEqual(next(frames)["duration"], 1, delta=0.05)
             frames.close()

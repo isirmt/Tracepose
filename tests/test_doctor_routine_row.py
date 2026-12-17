@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt
@@ -18,14 +19,23 @@ class DoctorRoutineRowTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             state = AppState(root)
-            valid = Routine("valid", "Valid", root / "valid.mp4")
+            template = root / "valid.template"
+            template.write_bytes(b"template")
+            valid = Routine("valid", "Valid", root / "valid.mp4", template)
             invalid = Routine("invalid", "Missing", root / "invalid.mp4")
-            for routine in (valid, invalid):
+            no_template = Routine("no-template", "No motion", root / "no-template.mp4")
+            validator = patch("core.routine_validation.PoseSequence.load", return_value=SimpleNamespace(metadata={}))
+            validator.start()
+            self.addCleanup(validator.stop)
+            for routine in (valid, invalid, no_template):
                 routine.video_path.write_bytes(routine.routine_id.encode())
                 state._routines[routine.routine_id] = routine
             clips = root / "reps" / valid.routine_id
             clips.mkdir(parents=True)
             (clips / "rep1.mp4").write_bytes(b"valid")
+            incomplete_clips = root / "reps" / no_template.routine_id
+            incomplete_clips.mkdir(parents=True)
+            (incomplete_clips / "rep1.mp4").write_bytes(b"no-template")
             page = DoctorPage(state, lambda _: None)
             page.resize(1000, 700)
             page.show()
@@ -34,13 +44,14 @@ class DoctorRoutineRowTests(unittest.TestCase):
             original_geometry = page.items.geometry()
             with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
                 page.remove_invalid.click()
-            self.assertEqual(len(state.routines), 2)
+            self.assertEqual(len(state.routines), 3)
             with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
                 page.remove_invalid.click()
             app.processEvents()
             self.assertEqual([r.routine_id for r in state.routines], ["valid"])
             self.assertTrue(valid.video_path.exists())
             self.assertFalse(invalid.video_path.exists())
+            self.assertFalse(no_template.video_path.exists())
             self.assertTrue(page.remove_invalid.isHidden())
             self.assertEqual(page.items.geometry(), original_geometry)
             page.close()
@@ -60,6 +71,8 @@ class DoctorRoutineRowTests(unittest.TestCase):
             app.processEvents()
             row = page.items.itemWidget(page.items.item(0))
             delete = row.findChild(Button, "removeRoutineButton")
+            warning = next(label for label in row.findChildren(QLabel) if label.text() == "Data Wrong")
+            self.assertIn("Motion data is missing", warning.toolTip())
             with patch.object(page, "view_reps") as review, patch.object(page, "remove") as remove:
                 QTest.mouseMove(row, QPoint(5, 5))
                 app.processEvents()

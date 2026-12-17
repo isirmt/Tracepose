@@ -13,6 +13,7 @@ from ui.page_title import PageTitle
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 
 from models.app_state import AppState
+from core.routine_validation import routine_problem
 from ui.routes import Page
 from views.reps_page import rep_clips
 
@@ -106,7 +107,7 @@ class DoctorPage(QWidget):
         self.remove_invalid = Button("Delete Data Wrong")
         self.remove_invalid.setObjectName("removeInvalidRoutines")
         self.remove_invalid.set_icon("trash")
-        self.remove_invalid.setToolTip("Delete all routines without repetition videos")
+        self.remove_invalid.setToolTip("Delete all routines marked Data Wrong")
         self.remove_invalid.clicked.connect(self.remove_invalid_routines)
         policy = self.remove_invalid.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
@@ -151,7 +152,8 @@ class DoctorPage(QWidget):
         for routine in self.state.routines:
             clips = rep_clips(routine, self.state.directory)
             reps = len(clips)
-            has_invalid |= not bool(reps)
+            problem = routine_problem(routine, clips)
+            has_invalid |= bool(problem)
             row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
             row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
@@ -165,7 +167,7 @@ class DoctorPage(QWidget):
             name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(name, 1)
             tooltip = None
-            if not reps:
+            if problem:
                 info = QWidget()
                 info_layout = QHBoxLayout(info)
                 info_layout.setContentsMargins(0, 0, 0, 0)
@@ -175,7 +177,7 @@ class DoctorPage(QWidget):
                 icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
                 label = QLabel("Data Wrong")
                 label.setObjectName("missingData")
-                tooltip = "No repetition videos are available for this routine."
+                tooltip = problem
                 info_layout.addWidget(icon)
                 info_layout.addWidget(label)
                 layout.addWidget(info)
@@ -219,19 +221,21 @@ class DoctorPage(QWidget):
         self.thumbnail_tasks.pop(generation, None)
 
     def remove_invalid_routines(self):
-        routines = [r for r in self.state.routines if not rep_clips(r, self.state.directory)]
+        routines = [r for r in self.state.routines
+                    if routine_problem(r, rep_clips(r, self.state.directory))]
         if not routines:
             return
         answer = QMessageBox.question(
             self, "Delete Data Wrong routines",
-            f"Delete {len(routines)} routine(s) without repetition videos and their saved data?",
+            f"Delete {len(routines)} Data Wrong routine(s) and their saved data?\n\n"
+            + "\n".join(r.name for r in routines),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
         if answer != QMessageBox.StandardButton.Yes:
             return
         for routine in routines:
-            if rep_clips(routine, self.state.directory):
+            if not routine_problem(routine, rep_clips(routine, self.state.directory)):
                 continue
             try:
                 self.state.delete_routine(routine.routine_id)

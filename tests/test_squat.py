@@ -83,7 +83,8 @@ class PatientCounterTests(unittest.TestCase):
         with TemporaryDirectory() as folder, patch("ui.camera_preview.QMediaDevices") as devices, \
                 patch("ui.camera_preview.QCamera") as camera, \
                 patch("ui.camera_preview.QMediaCaptureSession"), \
-                patch("ui.pose_preview.video_detector"):
+                patch("ui.pose_preview.video_detector"), \
+                patch("views.patient_page.routine_problem", return_value=None):
             devices.defaultVideoInput.return_value.isNull.return_value = False
             state = AppState(Path(folder))
             routine = Routine("one", "Demo", Path(folder) / "demo.mp4", exercise="other")

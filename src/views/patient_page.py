@@ -13,6 +13,7 @@ from ui.button import BackButton, Button
 from ui.page_title import PageTitle
 
 from core.motion_tracker import MotionTracker
+from core.routine_validation import routine_problem
 from core.mediapipe_skeleton_extractor import LEFT_ANKLE, RIGHT_ANKLE, image_joints
 from core.squat import SquatTracker
 from models.app_state import AppState
@@ -179,7 +180,7 @@ class PatientPage(QWidget):
         self.items.clear()
         for routine in self.state.routines:
             clips = rep_clips(routine, self.state.directory)
-            if not clips:
+            if routine_problem(routine, clips):
                 continue
             item = QListWidgetItem(routine.name, self.items)
             item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
