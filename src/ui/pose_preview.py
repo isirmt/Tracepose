@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import Button
+from ui.rounded_preview import RoundedPreview
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
 from core.motion_profile import JOINT_NAMES, PROFILE_VERSION, extract_motion_profile
@@ -117,7 +118,7 @@ class PoseWorker(QThread):
 class PoseView(QWidget):
     def __init__(self):
         super().__init__()
-        self.picture = QLabel()
+        self.picture = RoundedPreview()
         self.picture.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.picture.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.status = QLabel()

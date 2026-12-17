@@ -1,7 +1,7 @@
 """Paint video frames in a QWidget so overlays remain visible above the image."""
 
-from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PyQt6.QtCore import QRect, QRectF, Qt
+from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath
 from PyQt6.QtMultimedia import QVideoSink
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QWidget
 
@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QLabel, QSizePolicy, QWidget
 class VideoPreview(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(1, 1)
         self.image = QImage()
@@ -16,8 +17,8 @@ class VideoPreview(QWidget):
         self.sink.videoFrameChanged.connect(self.receive_frame)
         self.start_time = QLabel(self)
         self.end_time = QLabel(self)
-        for label in (self.start_time, self.end_time):
-            label.setObjectName("videoTime")
+        for label, name in ((self.start_time, "videoStartTime"), (self.end_time, "videoEndTime")):
+            label.setObjectName(name)
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.set_times(0, 0)
 
@@ -47,6 +48,10 @@ class VideoPreview(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), 14, 14)
+        painter.setClipPath(path)
         painter.fillRect(self.rect(), QColor("black"))
         if not self.image.isNull():
             size = self.image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)

@@ -38,10 +38,6 @@ QLabel#repBadge {
     font-weight: bold;
 }
 
-QLabel#recordingPreview {
-    background-color: black;
-}
-
 QWidget#recordingBadge {
     background-color: #b91c1c;
     border-radius: 8px;
@@ -53,11 +49,19 @@ QLabel#recordingBadgeText {
     font-weight: bold;
 }
 
-QLabel#videoTime {
+QLabel#videoStartTime, QLabel#videoEndTime {
     background-color: #555;
     color: white;
     border-radius: 0;
     padding: 4px 8px;
+}
+
+QLabel#videoStartTime {
+    border-bottom-left-radius: 14px;
+}
+
+QLabel#videoEndTime {
+    border-bottom-right-radius: 14px;
 }
 
 QFrame#saveProgressPanel {
