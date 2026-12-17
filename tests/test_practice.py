@@ -123,6 +123,16 @@ class PracticeTests(unittest.TestCase):
         self.feed([0.5])
         self.wait_for(lambda: self.page.phase == "running")
 
+    def test_gaussian_score_around_threshold(self):
+        for distance, expected in [(0, 100), (0.15, 88), (0.29, 62), (0.30, 60),
+                                   (0.30001, 60), (0.31, 58), (0.40, 40),
+                                   (0.60, 13), (None, None)]:
+            with self.subTest(distance=distance):
+                self.assertEqual(Assessment(distance).score(0.30), expected)
+        self.assertEqual(Assessment(0.62).score(0.60), 58)
+        self.assertTrue(Assessment(0.30).matched(0.30))
+        self.assertFalse(Assessment(0.30001).matched(0.30))
+
     def test_score_history_per_demo(self):
         directory = self.state.directory
         first = ScoreHistory(directory, "demo")

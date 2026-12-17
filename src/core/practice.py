@@ -31,11 +31,10 @@ class Assessment:
         return self.distance is not None and self.distance <= threshold
 
     def score(self, threshold):
-        """Map zero distance to 100 and the routine's match limit to 80."""
+        """Gaussian similarity with 100 at zero distance and 60 at the threshold."""
         if self.distance is None:
             return None
-        points = round(100 / (1 + self.distance / threshold / 4))
-        return min(points, 79) if not self.matched(threshold) else points
+        return round(100 * 0.6 ** ((self.distance / threshold) ** 2))
 
 
 def encouragement(score, previous_best):
