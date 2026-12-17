@@ -49,6 +49,21 @@ QPushButton#primaryButton:disabled {
     color: #526673;
 }
 
+QPushButton#doctorButton {
+    border-radius: 0;
+    border-top-left-radius: 64px;
+    padding: 16px 18px 12px 38px;
+    background-color: #386f8c;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    border: none;
+}
+
+QPushButton#doctorButton:hover {
+    background-color: #2b5c76;
+}
+
 QWidget#squatPractice QListWidget::item {
     padding: 6px 10px;
 }
