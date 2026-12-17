@@ -1,10 +1,10 @@
 """Free squat counting and routine-based practice with asynchronous DTW."""
 from collections.abc import Callable
 
-from PyQt6.QtCore import QSize, QThreadPool, Qt, pyqtSignal
+from PyQt6.QtCore import QPropertyAnimation, QSize, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
-    QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -12,6 +12,7 @@ from ui.button import BackButton, Button
 from ui.page_title import PageTitle
 
 from core.motion_tracker import MotionTracker
+from core.mediapipe_skeleton_extractor import LEFT_ANKLE, RIGHT_ANKLE, image_joints
 from core.squat import SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
@@ -34,6 +35,8 @@ class PatientPage(QWidget):
         self.worker = None
         self.routine = None
         self.camera_ready = False
+        self.feet_missing_since = None
+        self.feet_last_sample = None
         self.thumbnail_generation = 0
         self.thumbnail_tasks = {}
         self.stack = QStackedWidget()
@@ -83,7 +86,23 @@ class PatientPage(QWidget):
         self.camera_preview.sample.connect(self.on_sample)
         self.camera_preview.unavailable.connect(self.unavailable)
         self.camera_preview.status.setWordWrap(True)
-        videos.addWidget(self.camera_preview, 5)
+        camera_column = QVBoxLayout()
+        self.feet_warning = QLabel("Keep both feet visible in the camera.")
+        self.feet_warning.setObjectName("feetWarning")
+        self.feet_warning.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.feet_warning.setWordWrap(True)
+        self.feet_warning.hide()
+        opacity = QGraphicsOpacityEffect(self.feet_warning)
+        self.feet_warning.setGraphicsEffect(opacity)
+        self.warning_animation = QPropertyAnimation(opacity, b"opacity", self)
+        self.warning_animation.setDuration(1800)
+        self.warning_animation.setStartValue(1.0)
+        self.warning_animation.setKeyValueAt(0.5, 0.55)
+        self.warning_animation.setEndValue(1.0)
+        self.warning_animation.setLoopCount(-1)
+        camera_column.addWidget(self.feet_warning)
+        camera_column.addWidget(self.camera_preview, 1)
+        videos.addLayout(camera_column, 5)
         right = QVBoxLayout()
         right.addWidget(self.demo, 1)
         self.progress = RepetitionProgress()
@@ -183,6 +202,7 @@ class PatientPage(QWidget):
         self.ready = False
         self.phase = "idle"
         self.camera_ready = False
+        self.reset_feet_warning()
         self.demo.select(None)
         self.stack.setCurrentWidget(self.selection)
         self.items.setEnabled(True)
@@ -266,6 +286,20 @@ class PatientPage(QWidget):
             self.finish()
 
     def on_sample(self, ms, result):
+        visible = image_joints(result)
+        if self.feet_last_sample is not None and (ms <= self.feet_last_sample or ms - self.feet_last_sample > 500):
+            self.reset_feet_warning()
+        self.feet_last_sample = ms
+        if LEFT_ANKLE in visible and RIGHT_ANKLE in visible:
+            self.feet_missing_since = None
+            self.warning_animation.stop()
+            self.feet_warning.hide()
+        else:
+            if self.feet_missing_since is None or ms < self.feet_missing_since:
+                self.feet_missing_since = ms
+            elif ms - self.feet_missing_since >= 1500 and self.feet_warning.isHidden():
+                self.feet_warning.show()
+                self.warning_animation.start()
         if not self.camera_ready:
             self.camera_ready = True
             self.start_if_ready()
@@ -278,6 +312,12 @@ class PatientPage(QWidget):
             self.squat_hint(ms, self.tracker.detector)
         if completed:
             self.repetition_completed.emit(*completed)
+
+    def reset_feet_warning(self):
+        self.feet_missing_since = None
+        self.feet_last_sample = None
+        self.warning_animation.stop()
+        self.feet_warning.hide()
 
     def squat_hint(self, ms, detector):
         if detector.last_valid != ms:
@@ -332,6 +372,7 @@ class PatientPage(QWidget):
 
     def unavailable(self):
         self.camera_ready = False
+        self.reset_feet_warning()
         self.tracker = None
         self.start_if_ready()
         self.hint.setText("Camera or pose detection unavailable.")

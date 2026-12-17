@@ -94,6 +94,22 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(self.page.items.count(), 1)
         self.assertEqual(self.page.items.item(0).text(), "Demo")
 
+    def test_feet_warning_requires_sustained_missing_and_clears(self):
+        self.publish()
+        self.page.items.setCurrentRow(0)
+        missing = pose()
+        missing.pose_landmarks[0][27].visibility = 0.0
+        self.page.on_sample(0, missing)
+        for ms in (300, 600, 900, 1200, 1499):
+            self.page.on_sample(ms, missing)
+        self.assertTrue(self.page.feet_warning.isHidden())
+        self.page.on_sample(1500, missing)
+        self.assertFalse(self.page.feet_warning.isHidden())
+        self.assertEqual(self.page.warning_animation.loopCount(), -1)
+        self.page.on_sample(1550, pose())
+        self.assertTrue(self.page.feet_warning.isHidden())
+        self.assertIsNone(self.page.feet_missing_since)
+
     def start(self):
         self.page.items.setCurrentRow(0)
         self.feed([0.5])
