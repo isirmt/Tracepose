@@ -1,4 +1,6 @@
 ﻿import logging
+import shutil
+from uuid import uuid4
 
 from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
@@ -9,7 +11,9 @@ from PyQt6.QtWidgets import (
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
-from core.pose_sequence import extract_sequence
+from core.pose_sequence import PoseSequence, extract_sequence
+from core.rep_average import average_reps
+from core.rep_report import save_report
 from ui.routes import Page
 
 
@@ -45,6 +49,7 @@ class ClippingPage(QWidget):
         self.output = None
         self.reps = []  # (start_ms, end_ms) of each marked repetition
         self.saved = 0  # how many of them are already saved
+        self.clips, self.folder = [], None
         self.touched = False  # sliders moved since the last "Next"
         self.player = QMediaPlayer(self)
         video = QVideoWidget()
@@ -94,6 +99,7 @@ class ClippingPage(QWidget):
         self.back.setText("Back" if draft.from_file else "Retake")
         self.times.clear()
         self.reps, self.saved = [], 0
+        self.clips, self.folder = [], None  # exported repetitions, kept for averaging
         self.message.setText("Loading recording…")
         self.controls(False)
         self.player.setSource(QUrl.fromLocalFile(str(draft.recording)))
@@ -174,10 +180,16 @@ class ClippingPage(QWidget):
 
     def export_next(self):
         self.player.pause()
+        if self.saved == len(self.reps):
+            self.combine()
+            return
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.reps[self.saved]
         try:
-            self.output = self.state.new_clip_path()
+            if self.folder is None:  # a subfolder, so reps are not listed as routines
+                self.folder = self.state.directory / "reps" / uuid4().hex
+            self.folder.mkdir(parents=True, exist_ok=True)
+            self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
             self.message.setText(f"Saving rep {self.saved + 1} of {len(self.reps)}…")
             export_clip(self.process, self.state.registration, self.output)
@@ -201,23 +213,46 @@ class ClippingPage(QWidget):
         template = self.worker.template
         self.worker.deleteLater()
         self.worker = None
-        draft = self.state.registration
-        name = draft.name
-        draft.name = f"{name} (Rep: {self.saved + 1})"
         try:
-            self.state.publish(self.output, template)
-        except (OSError, ValueError) as error:
-            draft.name = name
+            if template is not None:
+                self.output.with_suffix(".template").write_bytes(template)
+        except OSError as error:
             self.fail(str(error))
             return
-        draft.name = name
+        self.clips.append(self.output)
         self.output = None
         self.saved += 1
         if self.saved < len(self.reps):
-            self.state.registration = draft  # publish() cleared it; keep it for the next rep
             self.export_next()
         else:
-            self.navigate(Page.DOCTOR)
+            self.combine()
+
+    def combine(self):
+        """Publish one routine: the averaged motion and the closest repetition's video."""
+        try:
+            found = [c for c in self.clips if c.with_suffix(".template").is_file()]
+            video, template = (found or self.clips)[0], None
+            if len(found) > 1:
+                template, closest = average_reps(
+                    [PoseSequence.load(c.with_suffix(".template")) for c in found])
+                video = found[closest]
+            elif found:
+                template = video.with_suffix(".template").read_bytes()
+            self.output = self.state.new_clip_path()
+            shutil.copyfile(video, self.output)
+            name = self.state.registration.name  # publish() clears the draft
+            self.state.publish(self.output, template)
+        except (OSError, ValueError) as error:
+            self.fail(str(error))
+            return
+        if template is not None:
+            try:
+                save_report(self.state.directory, self.output.stem.removeprefix("routine-"),
+                            name, template, [c.with_suffix(".template") for c in found])
+            except Exception:
+                logging.exception("Could not save the CSV report. The routine is saved.")
+        self.output = None
+        self.navigate(Page.DOCTOR)
 
     def fail(self, message):
         if self.output:

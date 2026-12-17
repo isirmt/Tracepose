@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 from models.app_state import AppState
 from ui.routes import Page
 from ui.pose_preview import ReviewDialog
+from views.reps_page import rep_clips
 
 
 class DoctorPage(QWidget):
@@ -80,7 +81,8 @@ class DoctorPage(QWidget):
         for routine in self.state.routines:
             row = QWidget()
             layout = QHBoxLayout(row)
-            name = QLabel(routine.name)
+            reps = len(rep_clips(routine, self.state.directory))
+            name = QLabel(f"{routine.name} (recommended reps: {reps})" if reps else routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             layout.addWidget(name, 1)
@@ -88,6 +90,10 @@ class DoctorPage(QWidget):
                 info = QLabel("Video only")
                 info.setToolTip("No 3D template saved. You can still review the video.")
                 layout.addWidget(info)
+            if reps:
+                view = QPushButton("View Reps")
+                view.clicked.connect(lambda _, r=routine: self.view_reps(r))
+                layout.addWidget(view)
             review = QPushButton("Review")
             review.clicked.connect(lambda _, r=routine: self.review(r))
             layout.addWidget(review)
@@ -98,6 +104,10 @@ class DoctorPage(QWidget):
             item = QListWidgetItem(self.items)
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
+
+    def view_reps(self, routine):
+        self.state.viewing = routine
+        self.navigate(Page.REPS)
 
     def review(self, source):
         dialog = ReviewDialog(source, self)
