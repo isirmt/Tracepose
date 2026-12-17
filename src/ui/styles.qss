@@ -21,6 +21,15 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
+QLabel#repBadge {
+    background-color: #1f5966;
+    color: white;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 16px;
+    font-weight: bold;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;

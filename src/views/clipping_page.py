@@ -5,13 +5,13 @@ from pathlib import Path
 from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, Qt, QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
     QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget,
 )
 
 from ui.button import BackButton, Button
 from ui.clip_timeline import ClipTimeline, FrameTask
+from ui.video_preview import VideoPreview
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -58,8 +58,13 @@ class ClippingPage(QWidget):
         self.frame_generation = 0
         self.frame_tasks = {}
         self.player = QMediaPlayer(self)
-        video = QVideoWidget()
-        self.player.setVideoOutput(video)
+        self.video = VideoPreview()
+        self.rep_badge = QLabel("Rep #1", self.video)
+        self.rep_badge.setObjectName("repBadge")
+        self.rep_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.rep_badge.move(12, 12)
+        self.rep_badge.raise_()
+        self.player.setVideoSink(self.video.sink)
         self.player.durationChanged.connect(self.loaded)
         self.player.positionChanged.connect(self.check_end)
         self.player.errorOccurred.connect(self.media_error)
@@ -69,7 +74,7 @@ class ClippingPage(QWidget):
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
         layout.addWidget(self.title)
-        layout.addWidget(video, 1)
+        layout.addWidget(self.video, 1)
         self.times = QLabel()
         layout.addWidget(self.times)
         self.start = QSlider(Qt.Orientation.Horizontal, self)
@@ -117,6 +122,8 @@ class ClippingPage(QWidget):
         self.back.setText("Back" if draft.from_file else "Retake")
         self.times.clear()
         self.reps, self.saved = [], 0
+        self.rep_badge.setText("Rep #1")
+        self.rep_badge.adjustSize()
         self.clips, self.folder = [], None  # exported repetitions, kept for averaging
         self.frame_generation += 1
         self.timeline.frames = []
@@ -166,8 +173,9 @@ class ClippingPage(QWidget):
         self.next.setEnabled(valid)
         self.update_mark_appearance()
         self.preview.setEnabled(valid)
-        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
-                           f"    Marking rep {len(self.reps) + 1}")
+        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s")
+        self.rep_badge.setText(f"Rep #{len(self.reps) + 1}")
+        self.rep_badge.adjustSize()
         self.message.setText("" if valid else "End must be after start.")
         self.player.setPosition(draft.end_ms if self.sender() is self.end else draft.start_ms)
 
@@ -218,6 +226,7 @@ class ClippingPage(QWidget):
             self.folder, self.clips, self.reps, self.saved = None, [], [], 0
         self.player.stop()
         self.player.setSource(QUrl())
+        self.video.clear()
         super().hideEvent(event)
 
     def update_mark_appearance(self):
