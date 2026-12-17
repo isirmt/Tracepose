@@ -16,7 +16,7 @@ class HomePage(QWidget):
         patient_button.setObjectName("primaryButton")
         patient_button.setMinimumSize(240, 80)
         patient_button.clicked.connect(lambda: navigate(Page.PATIENT))
-        doctor_button = Button("for doctor")
+        doctor_button = Button("for doctor", rounded=False)
         doctor_button.setObjectName("doctorButton")
         doctor_button.set_icon("user-round-stethoscope", 24)
         doctor_button.setMinimumSize(150, 64)

@@ -8,9 +8,18 @@ from PyQt6.QtWidgets import QPushButton
 
 
 class Button(QPushButton):
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, rounded=True, **kwargs):
         super().__init__(*args, **kwargs)
+        self.rounded = rounded
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.rounded:
+            marker = "\n/* Button rounded radius */"
+            stylesheet = self.styleSheet().split(marker, 1)[0]
+            selector = f"QPushButton#{self.objectName()}" if self.objectName() else "QPushButton"
+            self.setStyleSheet(f"{stylesheet}{marker}\n{selector} {{ border-radius: {self.height() // 2}px; }}")
 
     def set_icon(self, name, size=18):
         path = Path(__file__).resolve().parent.parent / "assets" / "icons" / f"{name}.svg"
