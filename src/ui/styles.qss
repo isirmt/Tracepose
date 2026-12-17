@@ -249,6 +249,12 @@ QPushButton#primaryButton:disabled {
     color: #526673;
 }
 
+QMessageBox QPushButton#primaryButton {
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: normal;
+}
+
 QPushButton#doctorButton {
     border-radius: 0;
     border-top-left-radius: 64px;
