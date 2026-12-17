@@ -21,6 +21,49 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
+QListWidget {
+    background-color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 8px;
+    outline: none;
+}
+
+QListWidget::item {
+    border: none;
+    border-radius: 10px;
+    padding: 0 8px;
+    outline: none;
+}
+
+QWidget#doctorRoutineRow {
+    border-radius: 10px;
+}
+
+QWidget#doctorRoutineRow:hover,
+QListWidget::item:hover {
+    background-color: #f3f4f6;
+}
+
+QListWidget::item:selected {
+    background-color: #dceef8;
+    color: #273849;
+    border: none;
+    outline: none;
+}
+
+QLineEdit#routineNameInput {
+    font-size: 18px;
+    padding: 10px 14px;
+    background-color: white;
+    color: #333;
+    border: 2px solid #1f5966;
+}
+
+QLabel#routineNameHeading {
+    font-size: 20px;
+}
+
 QLabel#routineBanner {
     background-color: #1f5966;
     color: white;
@@ -130,6 +173,11 @@ QPushButton:hover {
     background-color: #edf3f7;
 }
 
+QMessageBox QPushButton {
+    border-radius: 18px;
+    min-width: 72px;
+}
+
 QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }
@@ -201,6 +249,12 @@ QPushButton#primaryButton:disabled {
     color: #526673;
 }
 
+QMessageBox QPushButton#primaryButton {
+    border: 1px solid transparent;
+    font-size: 14px;
+    font-weight: normal;
+}
+
 QPushButton#doctorButton {
     border-radius: 0;
     border-top-left-radius: 64px;
@@ -218,11 +272,6 @@ QPushButton#doctorButton:hover {
 
 QWidget#squatPractice QListWidget::item {
     padding: 6px 10px;
-}
-
-QWidget#squatPractice QListWidget::item:selected {
-    background: #dceef5;
-    color: #164761;
 }
 
 QWidget#squatPractice QProgressBar {

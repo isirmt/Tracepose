@@ -4,12 +4,14 @@ from pathlib import Path
 from PyQt6.QtCore import QStandardPaths, QThreadPool, Qt
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QAbstractItemView, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMessageBox, QVBoxLayout, QWidget,
 )
 
 from ui.button import BackButton, Button
+from ui.confirmation_dialog import confirm
 from ui.page_title import PageTitle
+from ui.rounded_line_edit import RoundedLineEdit
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 
 from models.app_state import AppState
@@ -21,6 +23,8 @@ from views.reps_page import rep_clips
 class RoutineRow(QWidget):
     def __init__(self, open_reps=None):
         super().__init__()
+        self.setObjectName("doctorRoutineRow")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.open_reps = open_reps
         if open_reps:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -115,6 +119,7 @@ class DoctorPage(QWidget):
         heading_row.addWidget(self.remove_invalid)
         column.addLayout(heading_row)
         self.items = QListWidget()
+        self.items.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         column.addWidget(self.items)
         if state.load_errors:
             warning = QLabel("Some routines could not be loaded.")
@@ -225,14 +230,12 @@ class DoctorPage(QWidget):
                     if routine_problem(r, rep_clips(r, self.state.directory))]
         if not routines:
             return
-        answer = QMessageBox.question(
+        confirmed = confirm(
             self, "Delete Data Wrong routines",
             f"Delete {len(routines)} Data Wrong routine(s) and their saved data?\n\n"
             + "\n".join(r.name for r in routines),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
-        if answer != QMessageBox.StandardButton.Yes:
+        if not confirmed:
             return
         for routine in routines:
             if not routine_problem(routine, rep_clips(routine, self.state.directory)):
@@ -248,8 +251,7 @@ class DoctorPage(QWidget):
         self.navigate(Page.REPS)
 
     def remove(self, routine):
-        answer = QMessageBox.question(self, "Delete routine", f"Delete {routine.name} and its video?")
-        if answer == QMessageBox.StandardButton.Yes:
+        if confirm(self, "Delete routine", f"Delete {routine.name} and its video?"):
             try:
                 self.state.delete_routine(routine.routine_id)
             except OSError as error:
@@ -265,8 +267,11 @@ class RoutineNamePage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 9, 12, 12)
         layout.addStretch()
-        layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
-        self.name = QLineEdit()
+        label = QLabel("Enter Routine Name")
+        label.setObjectName("routineNameHeading")
+        layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.name = RoundedLineEdit()
+        self.name.setObjectName("routineNameInput")
         self.name.setPlaceholderText("e.g. Knee Raise")
         self.name.setFixedWidth(360)
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -274,6 +279,8 @@ class RoutineNamePage(QWidget):
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = Button("Next")
         next_button.setObjectName("primaryButton")
+        next_button.set_icon("arrow-right")
+        next_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
         self.name.returnPressed.connect(next_button.click)

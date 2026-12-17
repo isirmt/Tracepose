@@ -12,14 +12,12 @@ from ui.main_window import MainWindow
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("Workshop group1 demo app")
+    stylesheet = Path(__file__).parent / "ui" / "styles.qss"
+    app.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
 
     # single state
     state = AppState()
     window = MainWindow(state)
-    stylesheet = Path(__file__).parent / "ui" / "styles.qss"
-    for page in window.pages.values():
-        if page.objectName() == "styledPage":
-            page.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
     window.show()
 
     return app.exec()

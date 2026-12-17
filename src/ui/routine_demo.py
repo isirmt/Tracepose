@@ -2,8 +2,9 @@
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
+
+from ui.video_preview import VideoPreview
 
 class RoutineDemo(QWidget):
     def __init__(self):
@@ -11,8 +12,10 @@ class RoutineDemo(QWidget):
         self.source = QUrl()
         self.player = QMediaPlayer(self)
         self.player.setLoops(QMediaPlayer.Loops.Infinite.value)
-        self.video = QVideoWidget()
-        self.player.setVideoOutput(self.video)
+        self.video = VideoPreview()
+        self.video.start_time.hide()
+        self.video.end_time.hide()
+        self.player.setVideoSink(self.video.sink)
         self.placeholder = QLabel()
         self.placeholder.setTextFormat(Qt.TextFormat.PlainText)
         self.placeholder.setObjectName("placeholder")
