@@ -4,12 +4,13 @@ from pathlib import Path
 from PyQt6.QtCore import QStandardPaths, QThreadPool, Qt
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMessageBox, QVBoxLayout, QWidget,
 )
 
 from ui.button import BackButton, Button
 from ui.page_title import PageTitle
+from ui.rounded_line_edit import RoundedLineEdit
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 
 from models.app_state import AppState
@@ -265,8 +266,11 @@ class RoutineNamePage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 9, 12, 12)
         layout.addStretch()
-        layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
-        self.name = QLineEdit()
+        label = QLabel("Enter Routine Name")
+        label.setObjectName("routineNameHeading")
+        layout.addWidget(label, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.name = RoundedLineEdit()
+        self.name.setObjectName("routineNameInput")
         self.name.setPlaceholderText("e.g. Knee Raise")
         self.name.setFixedWidth(360)
         layout.addWidget(self.name, alignment=Qt.AlignmentFlag.AlignCenter)

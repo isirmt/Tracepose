@@ -21,6 +21,18 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
+QLineEdit#routineNameInput {
+    font-size: 18px;
+    padding: 10px 14px;
+    background-color: white;
+    color: #333;
+    border: 2px solid #1f5966;
+}
+
+QLabel#routineNameHeading {
+    font-size: 20px;
+}
+
 QLabel#routineBanner {
     background-color: #1f5966;
     color: white;
