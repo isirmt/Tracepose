@@ -22,6 +22,8 @@ from views.reps_page import rep_clips
 class RoutineRow(QWidget):
     def __init__(self, open_reps=None):
         super().__init__()
+        self.setObjectName("doctorRoutineRow")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.open_reps = open_reps
         if open_reps:
             self.setCursor(Qt.CursorShape.PointingHandCursor)

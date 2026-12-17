@@ -31,11 +31,22 @@ QListWidget {
 
 QListWidget::item {
     border: none;
+    border-radius: 10px;
+    padding: 0 8px;
     outline: none;
 }
 
+QWidget#doctorRoutineRow {
+    border-radius: 10px;
+}
+
+QWidget#doctorRoutineRow:hover,
+QListWidget::item:hover {
+    background-color: #f3f4f6;
+}
+
 QListWidget::item:selected {
-    background-color: #eaf6fc;
+    background-color: #dceef8;
     color: #273849;
     border: none;
     outline: none;

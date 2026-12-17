@@ -59,6 +59,7 @@ class PatientPage(QWidget):
         selection_layout.setContentsMargins(0, 0, 0, 0)
         selection_layout.addWidget(PageTitle("Movement practice", icon="person-walking"))
         self.items = ClickableList()
+        self.items.setObjectName("patientRoutineList")
         self.items.setAccessibleName("Registered routines")
         self.items.setIconSize(QSize(72, 72))
         self.items.itemSelectionChanged.connect(self.select_routine)
