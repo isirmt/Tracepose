@@ -11,9 +11,7 @@ from models.app_state import AppState
 from ui.main_window import MainWindow
 from ui.routes import Page
 from views.clipping_page import ClippingPage
-
-VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
-
+from video_fixture import make_video
 
 def video_seconds(path):
     capture = cv2.VideoCapture(str(path))
@@ -26,6 +24,9 @@ class OpenVideoFlow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        cls.video_dir = TemporaryDirectory()
+        cls.addClassCleanup(cls.video_dir.cleanup)
+        cls.video = make_video(cls.video_dir.name)
 
     def wait_until(self, condition, tries=400):
         for _ in range(tries):
@@ -41,10 +42,10 @@ class OpenVideoFlow(unittest.TestCase):
             window.show()
             doctor, name, clip = (window.pages[p] for p in (Page.DOCTOR, Page.ROUTINE_NAME, Page.CLIPPING))
             click = lambda page, text: next(b for b in page.findChildren(QPushButton) if b.text() == text).click()
-            size = VIDEO.stat().st_size
+            size = self.video.stat().st_size
 
             window.navigate(Page.DOCTOR)
-            with patch("views.doctor_page.QFileDialog.getOpenFileName", return_value=(str(VIDEO), "")):
+            with patch("views.doctor_page.QFileDialog.getOpenFileName", return_value=(str(self.video), "")):
                 click(doctor, "Choose Video File")
             self.assertIs(window.stack.currentWidget(), name)
             self.assertEqual(name.findChildren(QLineEdit), [name.name])
@@ -92,7 +93,7 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertEqual(doctor.items.count(), 1)
             saved = video_seconds(state.routines[0].video_path)
             self.assertAlmostEqual(saved, total / 2000, delta=0.6)
-            self.assertEqual(VIDEO.stat().st_size, size)         # the original is untouched
+            self.assertEqual(self.video.stat().st_size, size)    # the original is untouched
             self.assertFalse(state.registration.from_file)
 
     def test_several_reps(self):
@@ -101,7 +102,7 @@ class OpenVideoFlow(unittest.TestCase):
             window = MainWindow(state)
             window.show()
             state.registration.name = "Squat"
-            state.registration.recording = VIDEO
+            state.registration.recording = self.video
             state.registration.from_file = True
             window.navigate(Page.CLIPPING)
             clip = window.pages[Page.CLIPPING]
