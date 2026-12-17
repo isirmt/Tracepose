@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from core.clip import export_clip
+from core.motion_profile import extract_motion_profile
 from core.pose_sequence import extract_sequence
 from ui.routes import Page
 
@@ -23,7 +24,11 @@ class TemplateWorker(QThread):
     def run(self):
         try:
             sequence = extract_sequence(self.path)
-            if sequence.valid.any():
+            if sequence.valid.any() or sequence.local_vectors is not None:
+                try:
+                    sequence.metadata["motion_profile"] = extract_motion_profile(sequence)
+                except Exception:
+                    logging.exception("Could not profile motion. Keeping the original skeleton.")
                 self.template = sequence.to_bytes()
         except Exception:
             logging.exception("Could not extract skeleton. Saving video only.")

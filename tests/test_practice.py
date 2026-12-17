@@ -1,0 +1,285 @@
+import json
+import shutil
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
+
+from core.pose_sequence import SequenceBuilder
+from core.practice import Assessment, summarize
+from models.app_state import AppState
+from views.patient_page import PatientPage
+
+
+VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
+
+
+def pose(y=0.5, knee=0.0, missing=False):
+    points = [SimpleNamespace(x=0.5, y=y, visibility=1.0, presence=1.0) for _ in range(33)]
+    world = [SimpleNamespace(x=0.0, y=0.0, z=0.0) for _ in range(33)]
+    world[23].x, world[24].x = -0.2, 0.2
+    world[11].y = world[12].y = -1.0
+    world[25].x = knee
+    if missing:
+        points[25].visibility = 0
+    return SimpleNamespace(pose_landmarks=[points], pose_world_landmarks=[world])
+
+
+def reference():
+    builder = SequenceBuilder()
+    for ms in range(0, 1000, 50):
+        builder.append(ms, pose())
+    return builder.finish()
+
+
+class PracticeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.state = AppState(Path(directory.name))
+        devices = patch("ui.camera_preview.QMediaDevices")
+        devices.start().defaultVideoInput.return_value.isNull.return_value = True
+        self.addCleanup(devices.stop)
+        self.page = PatientPage(self.state, lambda _: None)
+        self.page.show()
+        self.addCleanup(self.page.close)
+        self.now = 0
+
+    def publish(self, target=3, exercise="squat", template=True):
+        video = self.state.new_clip_path()
+        shutil.copyfile(VIDEO, video)
+        draft = self.state.registration
+        draft.name = "Demo"
+        draft.exercise = exercise
+        draft.target_reps = target
+        draft.dtw_threshold = 0.4
+        self.state.publish(video, reference().to_bytes() if template else None)
+        return self.state.routines[-1]
+
+    def wait_for(self, condition):
+        for _ in range(200):
+            if condition():
+                return
+            QTest.qWait(10)
+        self.fail(f"{self.page.phase} / {self.page.reference.text()}")
+
+    def feed(self, heights, **kwargs):
+        for y in heights:
+            self.now += 50
+            self.page.camera_preview.sample.emit(self.now, pose(y, **kwargs))
+
+    def squat(self, **kwargs):
+        self.feed([0.5] * 20 + [0.6] * 15 + [0.5] * 10, **kwargs)
+
+    def start(self):
+        self.page.items.setCurrentRow(0)
+        self.feed([0.5])
+        self.wait_for(self.page.toggle.isEnabled)
+        self.page.toggle.click()
+
+    def test_target_and_ordered_results(self):
+        self.publish()
+        page = self.page
+        self.start()
+        self.squat()
+        self.assertEqual(page.progress.value(), 1)
+        self.squat(knee=1.0)
+        self.squat(missing=True)
+        self.squat()
+        self.assertEqual(page.completed, 3)
+        self.wait_for(lambda: page.phase == "results")
+        table = page.results.table
+        self.assertEqual([table.item(i, 2).text() for i in range(3)],
+                         ["Matched", "Above limit", "Not evaluated"])
+        self.assertIn("50%", page.results.summary.text())
+        self.assertIsNone(page.worker)
+        page.results.retry.click()
+        self.assertEqual(page.completed, 0)
+        self.assertEqual(page.progress.value(), 0)
+        self.assertIsNotNone(page.routine)
+        page.clear_selection()
+        self.assertIsNone(page.worker)
+        self.assertIsNone(page.routine)
+
+    def test_auto_and_legacy_other_use_the_demo_to_count_and_score(self):
+        builder = SequenceBuilder()
+        frames = []
+        for i in range(31):
+            result = pose()
+            result.pose_world_landmarks[0][16].z = max(0, 1 - abs(i - 15) / 10)
+            builder.append(i * 50, result)
+            frames.append(result)
+        for row, exercise in enumerate(("auto", "other")):
+            with self.subTest(exercise=exercise):
+                routine = self.publish(target=10, exercise=exercise)
+                routine.motion_template.write_bytes(builder.finish().to_bytes())
+                page = self.page
+                page.items.setCurrentRow(row)
+                self.assertEqual(page.target.value(), 10)
+                page.target.setValue(1)
+                if exercise == "other":
+                    self.assertIsNone(page.worker)
+                    page.confirm.click()
+                self.feed([.5])
+                self.wait_for(page.toggle.isEnabled)
+                page.toggle.click()
+                for result in frames:
+                    self.now += 50
+                    page.camera_preview.sample.emit(self.now, result)
+                self.wait_for(lambda: page.phase == "results")
+                self.assertEqual(page.progress.value(), 1)
+                self.assertIn("1 / 1", page.results.summary.text())
+                self.assertIn("Target reached", page.results.title.text())
+                self.assertEqual(page.results.table.item(0, 2).text(), "Matched")
+                page.clear_selection()
+
+    def test_patient_target_is_local_to_practice_and_can_be_changed_on_retry(self):
+        routine = self.publish(target=7)
+        path = routine.video_path.with_suffix(".json")
+        saved = path.read_bytes()
+        page = self.page
+        self.assertTrue(page.target.isHidden())
+        page.items.setCurrentRow(0)
+        self.assertTrue(page.target.isVisible())
+        self.assertEqual((page.target.minimum(), page.target.maximum()), (1, 100))
+        self.assertEqual(page.target.value(), 7)
+        page.target.setValue(2)
+        self.assertEqual(page.progress.maximum(), 2)
+        self.assertEqual(page.count.text(), "0 / 2 reps")
+        self.feed([.5])
+        self.wait_for(page.toggle.isEnabled)
+        self.assertNotIn("0.40", page.reference.text())
+        page.toggle.click()
+        self.assertFalse(page.target.isEnabled())
+        self.squat()
+        page.toggle.click()
+        self.assertFalse(page.target.isEnabled())
+        page.toggle.click()
+        self.squat()
+        self.wait_for(lambda: page.phase == "results")
+        self.assertIn("2 / 2", page.results.summary.text())
+        self.assertNotIn("0.40", page.results.note.text())
+        page.results.retry.click()
+        self.assertTrue(page.target.isEnabled())
+        self.assertEqual(page.target.value(), 2)
+        page.target.setValue(4)
+        self.assertEqual(page.count.text(), "0 / 4 reps")
+        page.free.click()
+        self.assertTrue(page.target.isHidden())
+        page.items.setCurrentRow(0)
+        self.assertEqual(page.target.value(), 7)
+        self.assertEqual(self.state.routines[0].target_reps, 7)
+        self.assertEqual(path.read_bytes(), saved)
+
+    def test_pause_and_partial_result(self):
+        self.publish()
+        self.page.items.setCurrentRow(0)
+        self.page.target.setValue(5)
+        self.start()
+        self.feed([0.5] * 20 + [0.6] * 15)
+        self.page.toggle.click()
+        self.squat()
+        self.assertEqual(self.page.completed, 0)
+        self.page.toggle.click()
+        self.squat(missing=True)
+        self.page.end.click()
+        self.wait_for(lambda: self.page.phase == "results")
+        self.assertIn("Ended early", self.page.results.title.text())
+        self.assertIn("1 / 5", self.page.results.summary.text())
+        self.assertNotIn("%", self.page.results.summary.text())
+
+    def test_old_routine_requires_confirmation_and_does_not_write_back(self):
+        routine = self.publish(template=False)
+        path = routine.video_path.with_suffix(".json")
+        original = json.dumps({"name": "Old"})
+        path.write_text(original)
+        state = AppState(self.state.directory)
+        routine, = state.routines
+        self.assertIsNone(routine.exercise)
+        self.assertEqual(routine.target_reps, 10)
+        page = PatientPage(state, lambda _: None)
+        self.addCleanup(page.close)
+        page.show()
+        page.items.setCurrentRow(0)
+        self.assertIsNone(page.worker)
+        self.assertTrue(page.confirm.isVisible())
+        with patch("core.practice.extract_sequence", return_value=reference()) as extract:
+            page.confirm.click()
+            self.wait_for(lambda: page.ready)
+            extract.assert_called_once()
+        self.assertEqual(path.read_text(), original)
+        self.assertFalse(path.with_suffix(".template").exists())
+
+    def test_switch_while_extracting_ignores_old_reference(self):
+        self.publish(template=False)
+        self.publish(exercise="other")
+        entered = Event()
+
+        def slow_load(path, *, cancelled):
+            entered.set()
+            for _ in range(500):
+                if cancelled():
+                    raise InterruptedError()
+                QTest.qSleep(1)
+            raise RuntimeError("Interrupted too late")
+
+        with patch("core.practice.extract_sequence", side_effect=slow_load):
+            self.page.items.setCurrentRow(0)
+            self.assertTrue(entered.wait(2))
+            self.page.items.setCurrentRow(1)
+        QTest.qWait(10)
+        self.assertIsNone(self.page.worker)
+        self.assertFalse(self.page.ready)
+        self.assertIn("Playback only", self.page.reference.text())
+
+    def test_demo_playback_and_release(self):
+        self.publish()
+        self.page.items.setCurrentRow(0)
+        demo = self.page.demo
+        demo.play.click()
+        self.wait_for(lambda: demo.player.position() > 0)
+        demo.play.click()
+        self.assertFalse(demo.player.isPlaying())
+        self.page.free.click()
+        self.assertTrue(demo.player.source().isEmpty())
+
+    def test_routine_id_and_missing_template(self):
+        self.publish(exercise="other")
+        routine = self.publish(target=5)
+        self.page.items.setCurrentRow(0)
+        self.assertTrue(self.page.toggle.isHidden())
+        self.assertIsNone(self.page.worker)
+        routine.motion_template.unlink()
+        with patch("core.practice.extract_sequence", return_value=reference()) as extract:
+            self.page.items.setCurrentRow(1)
+            self.wait_for(lambda: self.page.ready)
+            extract.assert_called_once()
+        self.assertEqual(self.page.routine.routine_id, routine.routine_id)
+        self.assertEqual(self.page.progress.maximum(), 5)
+        self.page.hide()
+        self.assertIsNone(self.page.worker)
+        self.assertTrue(self.page.demo.player.source().isEmpty())
+
+    def test_corrupt_template_blocks_start(self):
+        routine = self.publish()
+        routine.motion_template.write_bytes(b"broken")
+        self.page.items.setCurrentRow(0)
+        self.feed([0.5])
+        self.wait_for(lambda: "Cannot compare" in self.page.reference.text())
+        self.assertFalse(self.page.toggle.isEnabled())
+
+    def test_threshold_is_inclusive(self):
+        results = [Assessment(0.4), Assessment(0.401), Assessment(None, "gap")]
+        totals = summarize(results, 0.4)
+        self.assertEqual((totals.matched, totals.missed, totals.unavailable), (1, 1, 1))
+        self.assertEqual(totals.rate, 0.5)
+        self.assertIsNone(summarize([], 0.4).rate)

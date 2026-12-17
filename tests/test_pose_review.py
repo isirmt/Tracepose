@@ -76,6 +76,7 @@ class PoseReviewTest(unittest.TestCase):
             self.assertIsNone(page.output, page.message.text())
             routine, = AppState(Path(folder)).routines
             seq = PoseSequence.load(routine.motion_template)
+            self.assertIn("motion_profile", seq.metadata)
             self.assertTrue(seq.valid.any())
             self.assertEqual(seq.timestamp_ms[0], 0)
             self.assertLess(abs(int(seq.timestamp_ms[-1]) - 1000), 100)
@@ -133,6 +134,10 @@ class PoseReviewTest(unittest.TestCase):
             self.assertIsNotNone(dialog.poses, dialog.view.status.text())
             self.assertEqual(len(dialog.poses), expected)
             self.assertGreater(dialog.detected, 0)
+            self.assertTrue(dialog.turn.isVisible(), dialog.profile_label.text())
+            dialog.turn.click()
+            self.assertGreater(dialog.slider.value(), 0)
+            self.assertLess(dialog.slider.value(), expected - 1)
             dialog.slider.setValue(expected//2)
             dialog.overlay.click()
             dialog.play.click()
