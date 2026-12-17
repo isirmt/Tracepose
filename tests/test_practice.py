@@ -1,6 +1,7 @@
 import json
 import shutil
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -129,13 +130,19 @@ class PracticeTests(unittest.TestCase):
                                    (0.60, 0), (None, None)]:
             with self.subTest(distance=distance):
                 self.assertEqual(Assessment(distance).score(0.30), expected)
-        self.assertEqual(Assessment(0.62).score(0.60), 58)
+        scores = [Assessment(i / 100).score(0.30) for i in range(15, 26)]
+        self.assertEqual(scores[::5], [89, 74, 54])
+        self.assertTrue(all(a > b for a, b in zip(scores, scores[1:])))
+        self.assertEqual(Assessment(0.40).score(0.60), 74)
         self.assertTrue(Assessment(0.30).matched(0.30))
         self.assertFalse(Assessment(0.30001).matched(0.30))
 
     def test_score_history_per_demo(self):
         directory = self.state.directory
         first = ScoreHistory(directory, "demo")
+        with closing(first.connect()) as db:
+            db.execute("CREATE TABLE session_scores_gaussian (id INTEGER PRIMARY KEY, routine TEXT, points REAL)")
+            db.execute("INSERT INTO session_scores_gaussian (routine, points) VALUES ('demo', 99)")
         first.record_session([100, 60, None])
         again = ScoreHistory(directory, "demo")
         self.assertEqual(again.scores, [80])
