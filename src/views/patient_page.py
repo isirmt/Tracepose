@@ -4,7 +4,7 @@ from collections.abc import Callable
 from PyQt6.QtCore import QSize, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -16,7 +16,7 @@ from core.squat import SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
 from ui.practice_worker import PracticeWorker
-from ui.repetition_progress import RepetitionProgress
+from ui.repetition_progress import PROGRESS_COLORS, RepetitionProgress
 from ui.routine_demo import RoutineDemo
 from ui.routine_thumbnails import ThumbnailTask
 from ui.routes import Page
@@ -69,18 +69,9 @@ class PatientPage(QWidget):
         header.addStretch()
         body.addLayout(header)
 
-        choices = QHBoxLayout()
-        self.target_label = QLabel("Target reps")
         self.target = QSpinBox()
         self.target.setRange(1, 100)
-        self.target.setMinimumHeight(36)
-        self.target.setAccessibleName("Target reps")
-        self.target_label.setBuddy(self.target)
         self.target.valueChanged.connect(self.target_changed)
-        choices.addWidget(self.target_label)
-        choices.addWidget(self.target)
-        choices.addStretch()
-        body.addLayout(choices)
         self.reference = QLabel()
         self.reference.setTextFormat(Qt.TextFormat.PlainText)
         self.reference.setWordWrap(True)
@@ -96,11 +87,26 @@ class PatientPage(QWidget):
         right = QVBoxLayout()
         right.addWidget(self.demo, 1)
         self.progress = RepetitionProgress()
+        self.progress.increase_requested.connect(self.target.stepUp)
+        self.progress.decrease_requested.connect(self.target.stepDown)
         right.addWidget(self.progress, 1)
-        legend = QLabel("Green: matched   ·   Amber: above limit\nBlue: comparing   ·   Gray: not evaluated")
-        legend.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        legend.setWordWrap(True)
-        right.addWidget(legend)
+        legend = QGridLayout()
+        legend.setHorizontalSpacing(12)
+        legend.setVerticalSpacing(4)
+        for index, (key, text) in enumerate((
+            ("matched", "Matched"), ("above_limit", "Above limit"),
+            ("comparing", "Comparing"), ("not_evaluated", "Not evaluated"),
+        )):
+            entry = QHBoxLayout()
+            entry.setSpacing(6)
+            swatch = QLabel()
+            swatch.setFixedSize(16, 6)
+            swatch.setStyleSheet(f"background-color: {PROGRESS_COLORS[key]}; border-radius: 3px;")
+            entry.addWidget(swatch)
+            entry.addWidget(QLabel(text))
+            entry.addStretch()
+            legend.addLayout(entry, index // 2, index % 2)
+        right.addLayout(legend)
         videos.addLayout(right, 3)
         body.addLayout(videos, 1)
         self.feedback = QLabel()
@@ -201,8 +207,6 @@ class PatientPage(QWidget):
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
         self.routine = next((r for r in self.state.routines if r.routine_id == routine_id), None)
         self.demo.select(self.routine)
-        self.target_label.setVisible(self.routine is not None)
-        self.target.setVisible(self.routine is not None)
         self.target.setEnabled(True)
         if self.routine:
             # The saved value only seeds this session. Never edit the shared routine.
@@ -251,6 +255,8 @@ class PatientPage(QWidget):
             self.progress.setRange(0, target)
             self.progress.setValue(self.completed)
             self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
+            self.progress.increase.setEnabled(target < self.target.maximum())
+            self.progress.decrease.setEnabled(target > max(self.target.minimum(), self.completed + 1))
 
     def target_changed(self):
         self.update_count()
