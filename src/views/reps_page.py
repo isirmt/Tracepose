@@ -1,0 +1,80 @@
+"""Watch each saved repetition of a routine."""
+import filecmp
+
+from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtMultimediaWidgets import QVideoWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget
+
+from ui.routes import Page
+
+
+def rep_clips(routine, directory):
+    """The saved rep videos in reps/<routine ID>."""
+    folder = directory / "reps" / routine.routine_id
+    if not folder.is_dir():
+        _adopt(routine, directory, folder)
+    return sorted(folder.glob("rep*.mp4"), key=lambda f: int(f.stem[3:]))
+
+
+def _adopt(routine, directory, target):
+    """Rename a folder made by the earlier version, which had a random name."""
+    folders = sorted((directory / "reps").glob("*"), key=lambda f: f.stat().st_mtime, reverse=True)
+    for folder in folders:
+        if (directory / f"routine-{folder.name}.json").exists():
+            continue  # belongs to another routine
+        if any(filecmp.cmp(routine.video_path, clip, shallow=False) for clip in folder.glob("rep*.mp4")):
+            try:
+                folder.rename(target)
+            except OSError:
+                pass  # in use; tried again next time
+            return
+
+
+class RepsPage(QWidget):
+    def __init__(self, state, navigate):
+        super().__init__()
+        self.state = state
+        self.state.viewing = None  # the routine chosen on the Doctor page
+        self.clips = []
+        self.setObjectName("styledPage")
+        layout = QVBoxLayout(self)
+        self.title = QLabel()
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
+        self.title.setObjectName("heading")
+        layout.addWidget(self.title)
+        row = QHBoxLayout()
+        self.items = QListWidget()
+        self.items.currentRowChanged.connect(self.play)
+        self.items.itemClicked.connect(lambda _: self.play(self.items.currentRow()))  # replay
+        row.addWidget(self.items, 1)
+        video = QVideoWidget()
+        self.player = QMediaPlayer(self)
+        self.player.setVideoOutput(video)
+        row.addWidget(video, 4)
+        layout.addLayout(row, 1)
+        back = QPushButton("Back")
+        back.clicked.connect(lambda: navigate(Page.DOCTOR))
+        layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        routine = self.state.viewing
+        if routine is None:
+            return
+        self.title.setText(routine.name)
+        self.clips = rep_clips(routine, self.state.directory)
+        self.items.clear()
+        self.items.addItems([f"Rep {number}" for number in range(1, len(self.clips) + 1)])
+        self.items.setCurrentRow(0)
+
+    def play(self, row):
+        if 0 <= row < len(self.clips):
+            self.player.setSource(QUrl.fromLocalFile(str(self.clips[row])))
+            self.player.setPosition(0)
+            self.player.play()
+
+    def hideEvent(self, event):
+        self.player.stop()
+        self.player.setSource(QUrl())
+        super().hideEvent(event)
