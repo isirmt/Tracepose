@@ -278,6 +278,8 @@ class RoutineNamePage(QWidget):
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = Button("Next")
         next_button.setObjectName("primaryButton")
+        next_button.set_icon("arrow-right")
+        next_button.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
         self.name.returnPressed.connect(next_button.click)
