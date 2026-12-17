@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QStandardPaths, Qt
-from PyQt6.QtGui import QKeySequence
+from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
     QMessageBox, QVBoxLayout, QWidget,
@@ -13,6 +13,47 @@ from ui.button import BackButton, Button
 from models.app_state import AppState
 from ui.routes import Page
 from ui.pose_preview import ReviewDialog
+
+
+class RoutineRow(QWidget):
+    def __init__(self, open_review):
+        super().__init__()
+        self.open_review = open_review
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.review_hint = QWidget()
+        self.review_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        hint_layout = QHBoxLayout(self.review_hint)
+        hint_layout.setContentsMargins(0, 0, 0, 0)
+        icon = QLabel()
+        icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "clapperboard.svg"
+        icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
+        hint_layout.addWidget(icon)
+        hint_layout.addWidget(QLabel("Review"))
+        policy = self.review_hint.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.review_hint.setSizePolicy(policy)
+        self.review_hint.hide()
+
+    def enterEvent(self, event):
+        self.review_hint.show()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.review_hint.hide()
+        super().leaveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.open_review()
+        super().mouseReleaseEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.open_review()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 class DoctorPage(QWidget):
@@ -46,7 +87,7 @@ class DoctorPage(QWidget):
         open_video.clicked.connect(self.open_video)
         actions.addWidget(open_video)
         actions.addStretch()
-        actions.addWidget(back)
+        actions.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(actions, 2)
         column = QVBoxLayout()
         self.heading = QLabel()
@@ -83,20 +124,20 @@ class DoctorPage(QWidget):
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
         for routine in self.state.routines:
-            row = QWidget()
+            row = RoutineRow(lambda r=routine: self.review(r))
+            row.setAccessibleName(f"Review {routine.name}")
             layout = QHBoxLayout(row)
             name = QLabel(routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
+            name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(name, 1)
             if not routine.motion_template or not routine.motion_template.is_file():
                 info = QLabel("Video only")
                 info.setToolTip("No 3D template saved. You can still review the video.")
                 layout.addWidget(info)
-            review = Button("Review")
-            review.set_icon("clapperboard")
-            review.clicked.connect(lambda _, r=routine: self.review(r))
-            layout.addWidget(review)
+                layout.addSpacing(8)
+            layout.addWidget(row.review_hint)
             remove = Button()
             remove.setObjectName("removeRoutineButton")
             remove.set_icon("x", 20)
