@@ -37,6 +37,40 @@ QLabel#videoTime {
     padding: 4px 8px;
 }
 
+QFrame#saveProgressPanel {
+    background-color: white;
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+}
+
+QLabel#saveProgressTitle {
+    color: #273849;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+QPlainTextEdit#saveProgressLog {
+    background-color: #f6f7f9;
+    color: #273849;
+    border: none;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+QFrame#saveProgressPanel QProgressBar {
+    background-color: #e2e8eb;
+    color: #273849;
+    border: none;
+    border-radius: 6px;
+    min-height: 18px;
+    text-align: center;
+}
+
+QFrame#saveProgressPanel QProgressBar::chunk {
+    background-color: #1f8070;
+    border-radius: 6px;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;

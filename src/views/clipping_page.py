@@ -2,7 +2,7 @@
 import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, Qt, QUrl
+from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, QTimer, Qt, QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtWidgets import (
@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 from ui.button import BackButton, Button
 from ui.clip_timeline import ClipTimeline, FrameTask
 from ui.video_preview import VideoPreview
+from ui.save_progress import SaveProgress
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -57,6 +58,7 @@ class ClippingPage(QWidget):
         self.clips, self.folder = [], None
         self.frame_generation = 0
         self.frame_tasks = {}
+        self.saving = False
         self.player = QMediaPlayer(self)
         self.video = VideoPreview()
         self.rep_badge = QLabel("Rep #1", self.video)
@@ -113,6 +115,12 @@ class ClippingPage(QWidget):
         buttons.addWidget(self.next)
         buttons.addWidget(self.save)
         layout.addLayout(buttons)
+        self.save_progress = SaveProgress(self)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "save_progress"):
+            self.save_progress.setGeometry(self.rect())
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -243,14 +251,19 @@ class ClippingPage(QWidget):
         self.next.update()
 
     def submit(self):
-        if not self.reps:
+        if not self.reps or self.saving:
             return
+        self.saving = True
+        self.message.clear()
+        self.message.hide()
+        self.save_progress.begin(len(self.reps))
         self.export_next()
 
     def export_next(self):
         self.player.pause()
         if self.saved == len(self.reps):
-            self.combine()
+            self.save_progress.step(self.saved * 2, "Combining repetitions and saving the routine…")
+            QTimer.singleShot(0, self.combine)
             return
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.reps[self.saved]
@@ -261,6 +274,7 @@ class ClippingPage(QWidget):
             self.folder.mkdir(parents=True, exist_ok=True)
             self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
+            self.save_progress.step(self.saved * 2, f"Saving rep {self.saved + 1} of {len(self.reps)}…")
             export_clip(self.process, self.state.registration, self.output)
         except (OSError, RuntimeError) as error:
             self.fail(str(error))
@@ -273,6 +287,7 @@ class ClippingPage(QWidget):
         if code or status != QProcess.ExitStatus.NormalExit:
             self.fail(bytes(self.process.readAllStandardError()).decode(errors="replace") or "Export failed")
             return
+        self.save_progress.step(self.saved * 2 + 1, f"Analyzing rep {self.saved + 1} of {len(self.reps)}…")
         self.worker = TemplateWorker(self.output, self)
         self.worker.finished.connect(self.publish)
         self.worker.start()
@@ -290,10 +305,7 @@ class ClippingPage(QWidget):
         self.clips.append(self.output)
         self.output = None
         self.saved += 1
-        if self.saved < len(self.reps):
-            self.export_next()
-        else:
-            self.combine()
+        self.export_next()
 
     def combine(self):
         """Publish one routine: the averaged motion and the closest repetition's video."""
@@ -320,6 +332,9 @@ class ClippingPage(QWidget):
             except Exception:
                 logging.exception("Could not save the CSV report. The routine is saved.")
         self.output = None
+        self.save_progress.progress.setValue(self.save_progress.progress.maximum())
+        self.save_progress.hide()
+        self.saving = False
         self.navigate(Page.DOCTOR)
 
     def fail(self, message):
@@ -329,6 +344,8 @@ class ClippingPage(QWidget):
             except OSError as error:
                 message += f" {error}"
         self.output = None
+        self.saving = False
+        self.save_progress.hide()
         self.controls(True)
         self.message.setText(f"Save failed: {message}")
         self.message.show()
