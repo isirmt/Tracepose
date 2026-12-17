@@ -39,6 +39,7 @@ class RepsPageTest(unittest.TestCase):
             page = window.pages[Page.REPS]
             self.assertIs(window.stack.currentWidget(), page)
             self.assertEqual(page.items.count(), 3)
+            self.assertEqual(page.items.currentRow(), 1)
             next(b for b in page.findChildren(QPushButton) if b.text() == "Back").click()
             self.assertIs(window.stack.currentWidget(), doctor)
             window.close()
