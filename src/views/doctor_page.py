@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
     QMessageBox, QVBoxLayout, QWidget,
 )
 
-from ui.button import Button
+from ui.button import BackButton, Button
 
 from models.app_state import AppState
 from ui.routes import Page
@@ -22,6 +22,7 @@ class DoctorPage(QWidget):
         self.navigate = navigate
         self.setObjectName("styledPage")
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         actions = QVBoxLayout()
         register = Button("Record with Camera")
         title = QLabel("Doctor")
@@ -30,7 +31,7 @@ class DoctorPage(QWidget):
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
         register.clicked.connect(self.register)
-        back = Button("Back")
+        back = BackButton()
         back.clicked.connect(lambda: navigate(Page.HOME))
         actions.addStretch()
         actions.addWidget(register)
@@ -121,6 +122,7 @@ class RoutineNamePage(QWidget):
         self.state = state
         self.navigate = navigate
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         layout.addStretch()
         layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
         self.name = QLineEdit()
@@ -136,7 +138,7 @@ class RoutineNamePage(QWidget):
         next_button.clicked.connect(self.confirm)
         layout.addWidget(next_button, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()
-        back = Button("Back")
+        back = BackButton()
         back.clicked.connect(self.cancel)
         layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
 

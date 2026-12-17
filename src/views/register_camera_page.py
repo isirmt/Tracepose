@@ -10,7 +10,7 @@ from PyQt6.QtMultimedia import (
 from ui.pose_preview import LivePreview
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from ui.button import Button
+from ui.button import BackButton, Button
 
 from ui.routes import Page
 
@@ -42,9 +42,10 @@ class RegisterCameraPage(QWidget):
         self.message.setWordWrap(True)
         self.stop = Button("Stop Record")
         self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
-        self.back = Button("Back")
+        self.back = BackButton()
         self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         layout.addWidget(self.title)
         layout.addWidget(self.video, 1)
         layout.addWidget(self.message)

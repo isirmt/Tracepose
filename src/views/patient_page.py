@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from ui.button import Button
+from ui.button import BackButton, Button
 
 from core.motion_profile import JOINT_NAMES
 from core.motion_tracker import MotionTracker
@@ -40,7 +40,7 @@ class PatientPage(QWidget):
         self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setContentsMargins(12, 16, 24, 12)
         layout.addWidget(self.stack, 1)
         body = QVBoxLayout(self.practice)
         body.setContentsMargins(0, 0, 0, 0)
@@ -103,7 +103,7 @@ class PatientPage(QWidget):
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
         controls = QHBoxLayout()
-        back = Button("Back")
+        back = BackButton()
         back.clicked.connect(lambda: navigate(Page.HOME))
         controls.addWidget(back)
         controls.addStretch()

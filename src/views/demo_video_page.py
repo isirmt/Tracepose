@@ -18,7 +18,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ui.button import Button
+from ui.button import BackButton, Button
 
 from core.video_library import (
     VideoError,
@@ -75,7 +75,7 @@ class DemoVideoPage(QWidget):
         self.save_button.clicked.connect(self.save)
         remove_button = Button("Remove selected")
         remove_button.clicked.connect(self.remove_selected)
-        back_button = Button("Back")
+        back_button = BackButton()
         back_button.clicked.connect(lambda: navigate(Page.DOCTOR))
 
         # trim sliders (values are in milliseconds)
@@ -114,15 +114,16 @@ class DemoVideoPage(QWidget):
         left.addWidget(self.end_slider)
         left.addWidget(self.trim_label)
         left.addWidget(self.status)
+        left.addWidget(back_button, alignment=Qt.AlignmentFlag.AlignLeft)
 
         right = QVBoxLayout()
         right.addWidget(QLabel("Demonstration video"))
         right.addWidget(QLabel("Saved videos"))
         right.addWidget(self.saved_list, 1)
         right.addWidget(remove_button)
-        right.addWidget(back_button)
 
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 9, 9, 12)
         layout.addLayout(left, 2)
         layout.addLayout(right, 1)
 
