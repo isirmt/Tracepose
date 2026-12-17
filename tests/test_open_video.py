@@ -67,7 +67,7 @@ class OpenVideoFlow(unittest.TestCase):
             click(clip, "Finish")
             self.wait_until(lambda: window.stack.currentWidget() is doctor)
 
-            self.assertEqual([r.name for r in state.routines], ["Squat copy (Rep: 1)"])
+            self.assertEqual([r.name for r in state.routines], ["Squat copy"])
             loaded, = AppState(Path(folder)).routines
             self.assertEqual((loaded.exercise, loaded.target_reps, loaded.dtw_threshold),
                              ("auto", 10, 0.50))
@@ -98,7 +98,8 @@ class OpenVideoFlow(unittest.TestCase):
             clip.save.click()  # "Finish": the untouched rest is not saved
             self.wait_until(lambda: window.stack.currentWidget() is window.pages[Page.DOCTOR], 1200)
 
-            self.assertEqual(sorted(r.name for r in state.routines), ["Squat (Rep: 1)", "Squat (Rep: 2)"])
+            self.assertEqual(sorted(r.name for r in state.routines), ["Squat"])
+            self.assertEqual(len(list(Path(folder).glob("reps/*/rep*.mp4"))), 2)
             for routine in state.routines:
                 self.assertEqual(routine.exercise, "auto")
                 self.assertAlmostEqual(video_seconds(routine.video_path), 2, delta=0.3)

@@ -13,15 +13,16 @@ from ui.page_title import PageTitle
 
 from models.app_state import AppState
 from ui.routes import Page
-from ui.pose_preview import ReviewDialog
+from views.reps_page import rep_clips
 
 
 class RoutineRow(QWidget):
-    def __init__(self, open_review):
+    def __init__(self, open_reps=None):
         super().__init__()
-        self.open_review = open_review
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.open_reps = open_reps
+        if open_reps:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.review_hint = QWidget()
         self.review_hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         hint_layout = QHBoxLayout(self.review_hint)
@@ -30,14 +31,15 @@ class RoutineRow(QWidget):
         icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "clapperboard.svg"
         icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
         hint_layout.addWidget(icon)
-        hint_layout.addWidget(QLabel("Review"))
+        hint_layout.addWidget(QLabel("View Reps"))
         policy = self.review_hint.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         self.review_hint.setSizePolicy(policy)
         self.review_hint.hide()
 
     def enterEvent(self, event):
-        self.review_hint.show()
+        if self.open_reps:
+            self.review_hint.show()
         super().enterEvent(event)
 
     def leaveEvent(self, event):
@@ -45,13 +47,13 @@ class RoutineRow(QWidget):
         super().leaveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
-            self.open_review()
+        if self.open_reps and event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.open_reps()
         super().mouseReleaseEvent(event)
 
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
-            self.open_review()
+        if self.open_reps and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self.open_reps()
             event.accept()
             return
         super().keyPressEvent(event)
@@ -124,16 +126,17 @@ class DoctorPage(QWidget):
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
         for routine in self.state.routines:
-            row = RoutineRow(lambda r=routine: self.review(r))
-            row.setAccessibleName(f"Review {routine.name}")
+            reps = len(rep_clips(routine, self.state.directory))
+            row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
+            row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
-            name = QLabel(routine.name)
+            name = QLabel(f"{routine.name} (recommended reps: {reps})" if reps else routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(name, 1)
             tooltip = None
-            if not routine.motion_template or not routine.motion_template.is_file():
+            if not reps:
                 info = QWidget()
                 info_layout = QHBoxLayout(info)
                 info_layout.setContentsMargins(0, 0, 0, 0)
@@ -141,9 +144,9 @@ class DoctorPage(QWidget):
                 icon = QLabel()
                 icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "triangle-exclamation-point.svg"
                 icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
-                label = QLabel("Missing data")
+                label = QLabel("Data Wrong")
                 label.setObjectName("missingData")
-                tooltip = "No motion data was saved. Please use a video showing both feet."
+                tooltip = "No repetition videos are available for this routine."
                 info_layout.addWidget(icon)
                 info_layout.addWidget(label)
                 layout.addWidget(info)
@@ -164,10 +167,9 @@ class DoctorPage(QWidget):
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
 
-    def review(self, source):
-        dialog = ReviewDialog(source, self)
-        dialog.exec()
-        dialog.deleteLater()
+    def view_reps(self, routine):
+        self.state.viewing = routine
+        self.navigate(Page.REPS)
 
     def remove(self, routine):
         answer = QMessageBox.question(self, "Delete routine", f"Delete {routine.name} and its video?")

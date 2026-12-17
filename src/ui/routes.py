@@ -8,3 +8,4 @@ class Page(Enum):
     REGISTER_CAMERA = auto()
     ROUTINE_NAME = auto()
     CLIPPING = auto()
+    REPS = auto()
