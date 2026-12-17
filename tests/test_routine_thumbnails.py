@@ -58,7 +58,8 @@ class RoutineThumbnailTests(unittest.TestCase):
             state._routines["one"] = Routine("one", "Example", root / "demo.mp4")
             image = QImage(64, 48, QImage.Format.Format_RGB888)
             image.fill(QColor("green"))
-            with patch("ui.routine_thumbnails.checkpoint_thumbnail", return_value=image):
+            with patch("ui.routine_thumbnails.checkpoint_thumbnail", return_value=image), \
+                    patch("views.patient_page.routine_problem", return_value=None):
                 page = PatientPage(state, lambda _: None)
                 for _ in range(100):
                     app.processEvents()
