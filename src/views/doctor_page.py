@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import BackButton, Button
+from ui.page_title import PageTitle
 
 from models.app_state import AppState
 from ui.routes import Page
@@ -67,8 +68,7 @@ class DoctorPage(QWidget):
         actions = QVBoxLayout()
         register = Button("Record with Camera")
         register.set_icon("video")
-        title = QLabel("Doctor")
-        title.setObjectName("heading")
+        title = PageTitle("Doctor", icon="stethoscope")
         actions.addWidget(title)
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)

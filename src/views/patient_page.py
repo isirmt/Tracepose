@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import BackButton, Button
+from ui.page_title import PageTitle
 
 from core.motion_profile import JOINT_NAMES
 from core.motion_tracker import MotionTracker
@@ -45,8 +46,7 @@ class PatientPage(QWidget):
         body = QVBoxLayout(self.practice)
         body.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
-        title = QLabel("Movement practice")
-        title.setObjectName("heading")
+        title = PageTitle("Movement practice", icon="person-walking")
         header.addWidget(title)
         header.addStretch()
         self.count = QLabel()
