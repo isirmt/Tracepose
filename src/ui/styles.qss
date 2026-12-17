@@ -15,6 +15,12 @@ QLabel#missingData {
     color: #b45309;
 }
 
+QLabel#registerRoutineHeading {
+    color: #333;
+    font-size: 18px;
+    font-weight: bold;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;

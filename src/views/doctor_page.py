@@ -68,6 +68,7 @@ class DoctorPage(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 9, 9, 12)
         actions = QVBoxLayout()
+        actions.setSpacing(12)
         register = Button("Record with Camera")
         register.set_icon("video")
         title = PageTitle("Doctor", icon="stethoscope")
@@ -78,6 +79,9 @@ class DoctorPage(QWidget):
         back = BackButton()
         back.clicked.connect(lambda: navigate(Page.HOME))
         actions.addStretch()
+        register_label = QLabel("Register a routine")
+        register_label.setObjectName("registerRoutineHeading")
+        actions.addWidget(register_label)
         actions.addWidget(register)
         self.video_directory = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.MoviesLocation
