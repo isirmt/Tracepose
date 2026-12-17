@@ -30,6 +30,13 @@ QLabel#repBadge {
     font-weight: bold;
 }
 
+QLabel#videoTime {
+    background-color: #555;
+    color: white;
+    border-radius: 0;
+    padding: 4px 8px;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;

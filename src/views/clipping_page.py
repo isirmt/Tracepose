@@ -75,8 +75,6 @@ class ClippingPage(QWidget):
         self.title.setWordWrap(True)
         layout.addWidget(self.title)
         layout.addWidget(self.video, 1)
-        self.times = QLabel()
-        layout.addWidget(self.times)
         self.start = QSlider(Qt.Orientation.Horizontal, self)
         self.end = QSlider(Qt.Orientation.Horizontal, self)
         for slider in (self.start, self.end):
@@ -89,6 +87,7 @@ class ClippingPage(QWidget):
         layout.addWidget(self.timeline)
         self.message = QLabel()
         self.message.setWordWrap(True)
+        self.message.hide()
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
         self.back = BackButton("Retake")
@@ -120,7 +119,7 @@ class ClippingPage(QWidget):
         draft = self.state.registration
         self.title.setText(draft.name)
         self.back.setText("Back" if draft.from_file else "Retake")
-        self.times.clear()
+        self.video.set_times(0, 0)
         self.reps, self.saved = [], 0
         self.rep_badge.setText("Rep #1")
         self.rep_badge.adjustSize()
@@ -133,7 +132,8 @@ class ClippingPage(QWidget):
         self.frame_tasks[self.frame_generation] = task
         task.signals.ready.connect(self.frames_ready)
         QThreadPool.globalInstance().start(task)
-        self.message.setText("Loading recording…")
+        self.message.clear()
+        self.message.hide()
         self.controls(False)
         self.player.setSource(QUrl.fromLocalFile(str(draft.recording)))
         self.player.pause()
@@ -148,6 +148,7 @@ class ClippingPage(QWidget):
 
     def media_error(self, error, message):
         self.message.setText(f"Cannot preview recording: {message}")
+        self.message.show()
         self.controls(False)
 
     def loaded(self, duration):
@@ -160,6 +161,7 @@ class ClippingPage(QWidget):
             slider.blockSignals(False)
         self.timeline.set_duration(duration)
         self.message.clear()
+        self.message.hide()
         self.controls(True)
         self.adjust()
 
@@ -173,10 +175,11 @@ class ClippingPage(QWidget):
         self.next.setEnabled(valid)
         self.update_mark_appearance()
         self.preview.setEnabled(valid)
-        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s")
+        self.video.set_times(draft.start_ms, draft.end_ms)
         self.rep_badge.setText(f"Rep #{len(self.reps) + 1}")
         self.rep_badge.adjustSize()
         self.message.setText("" if valid else "End must be after start.")
+        self.message.setVisible(not valid)
         self.player.setPosition(draft.end_ms if self.sender() is self.end else draft.start_ms)
 
     def next_rep(self):
@@ -188,8 +191,8 @@ class ClippingPage(QWidget):
         self.next.setEnabled(False)
         self.update_mark_appearance()
         self.save.setEnabled(True)
-        self.message.setText(f"{len(self.reps)} rep(s) clipped. Adjust the range to clip another, "
-                             "or click Finish.")
+        self.message.clear()
+        self.message.hide()
 
     def play(self):
         self.player.setPosition(self.start.value())
@@ -258,7 +261,6 @@ class ClippingPage(QWidget):
             self.folder.mkdir(parents=True, exist_ok=True)
             self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
-            self.message.setText(f"Saving rep {self.saved + 1} of {len(self.reps)}…")
             export_clip(self.process, self.state.registration, self.output)
         except (OSError, RuntimeError) as error:
             self.fail(str(error))
@@ -271,7 +273,6 @@ class ClippingPage(QWidget):
         if code or status != QProcess.ExitStatus.NormalExit:
             self.fail(bytes(self.process.readAllStandardError()).decode(errors="replace") or "Export failed")
             return
-        self.message.setText("Extracting 3D skeleton from selection...")
         self.worker = TemplateWorker(self.output, self)
         self.worker.finished.connect(self.publish)
         self.worker.start()
@@ -330,3 +331,4 @@ class ClippingPage(QWidget):
         self.output = None
         self.controls(True)
         self.message.setText(f"Save failed: {message}")
+        self.message.show()

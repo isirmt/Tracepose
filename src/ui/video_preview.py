@@ -3,7 +3,7 @@
 from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtMultimedia import QVideoSink
-from PyQt6.QtWidgets import QSizePolicy, QWidget
+from PyQt6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 
 class VideoPreview(QWidget):
@@ -14,6 +14,28 @@ class VideoPreview(QWidget):
         self.image = QImage()
         self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self.receive_frame)
+        self.start_time = QLabel(self)
+        self.end_time = QLabel(self)
+        for label in (self.start_time, self.end_time):
+            label.setObjectName("videoTime")
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.set_times(0, 0)
+
+    def set_times(self, start_ms, end_ms):
+        self.start_time.setText(f"Start {start_ms / 1000:.3f} s")
+        self.end_time.setText(f"End {end_ms / 1000:.3f} s")
+        self.start_time.adjustSize()
+        self.end_time.adjustSize()
+        self._position_times()
+
+    def _position_times(self):
+        self.start_time.move(0, max(0, self.height() - self.start_time.height()))
+        self.end_time.move(max(0, self.width() - self.end_time.width()),
+                           max(0, self.height() - self.end_time.height()))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._position_times()
 
     def receive_frame(self, frame):
         self.image = frame.toImage() if frame.isValid() else QImage()
