@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QGraphicsOpacityEffect, QHBoxLayout, QLabel, QVBoxLa
 
 from ui.button import BackButton, Button
 from ui.feet_visibility_warning import FeetVisibilityWarning
+from ui.routine_banner import RoutineBanner
 
 from ui.routes import Page
 
@@ -67,9 +68,7 @@ class RegisterCameraPage(QWidget):
         self.monitor.setInterval(100)
         self.monitor.timeout.connect(self.poll)
         self.recorder.errorChanged.connect(self.check_error)
-        self.title = QLabel()
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
+        self.title = RoutineBanner()
         self.message = QLabel()
         self.message.setWordWrap(True)
         self.message.hide()
@@ -78,12 +77,17 @@ class RegisterCameraPage(QWidget):
         self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
         self.back = BackButton()
         self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        outer.addWidget(self.title)
+        layout = QVBoxLayout()
         layout.setContentsMargins(12, 9, 9, 12)
-        layout.addWidget(self.title)
+        outer.addLayout(layout, 1)
         layout.addWidget(self.feet_warning)
         layout.addWidget(self.video, 1)
         layout.addWidget(self.message)
+        layout.addSpacing(12)
         buttons = QHBoxLayout()
         buttons.addWidget(self.back)
         buttons.addStretch()

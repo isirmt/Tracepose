@@ -40,6 +40,7 @@ class DoctorFlow(unittest.TestCase):
                 devices.defaultVideoInput.return_value.isNull.return_value = True
                 button.click()
             self.assertEqual(camera.title.text(), "Knee Raise")
+            self.assertEqual((camera.title.x(), camera.title.y(), camera.title.width()), (0, 0, camera.width()))
             self.assertFalse(camera.stop.isEnabled())
             self.assertFalse(state.routines)
             source = root / "input.mp4"
@@ -50,6 +51,7 @@ class DoctorFlow(unittest.TestCase):
                 recorder.actualLocation.return_value = QUrl.fromLocalFile(str(source))
                 recorder.recorderState.return_value = QMediaRecorder.RecorderState.StoppedState
                 camera.finish(Page.CLIPPING)
+            self.assertEqual((clip.title.x(), clip.title.y(), clip.title.width()), (0, 0, clip.width()))
             for _ in range(100):
                 if clip.next.isEnabled():
                     break

@@ -13,6 +13,7 @@ from ui.button import BackButton, Button
 from ui.clip_timeline import ClipTimeline, FrameTask
 from ui.video_preview import VideoPreview
 from ui.save_progress import SaveProgress
+from ui.routine_banner import RoutineBanner
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -70,12 +71,14 @@ class ClippingPage(QWidget):
         self.player.durationChanged.connect(self.loaded)
         self.player.positionChanged.connect(self.check_end)
         self.player.errorOccurred.connect(self.media_error)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.title = RoutineBanner()
+        outer.addWidget(self.title)
+        layout = QVBoxLayout()
         layout.setContentsMargins(12, 9, 9, 12)
-        self.title = QLabel()
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
-        layout.addWidget(self.title)
+        outer.addLayout(layout, 1)
         layout.addWidget(self.video, 1)
         self.start = QSlider(Qt.Orientation.Horizontal, self)
         self.end = QSlider(Qt.Orientation.Horizontal, self)
