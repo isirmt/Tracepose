@@ -1,5 +1,6 @@
 """Free squat counting and routine-based practice with asynchronous DTW."""
 from collections.abc import Callable
+from pathlib import Path
 
 from PyQt6.QtCore import QPropertyAnimation, QSize, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon, QPixmap
@@ -87,10 +88,29 @@ class PatientPage(QWidget):
         self.camera_preview.unavailable.connect(self.unavailable)
         self.camera_preview.status.setWordWrap(True)
         camera_column = QVBoxLayout()
-        self.feet_warning = QLabel("Keep both feet visible in the camera.")
+        self.feet_warning = QWidget()
         self.feet_warning.setObjectName("feetWarning")
-        self.feet_warning.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.feet_warning.setWordWrap(True)
+        warning_layout = QHBoxLayout(self.feet_warning)
+        warning_layout.setContentsMargins(12, 8, 12, 8)
+        warning_layout.setSpacing(8)
+        icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "footprints.svg"
+        icon = QIcon(str(icon_path))
+        warning_layout.addStretch()
+        left_icon = QLabel()
+        left_icon.setPixmap(icon.pixmap(24, 24))
+        warning_layout.addWidget(left_icon)
+        warning_text = QLabel("Keep both feet visible in the camera.")
+        warning_text.setObjectName("feetWarningText")
+        warning_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        warning_text.setWordWrap(True)
+        warning_layout.addWidget(warning_text)
+        right_icon = QLabel()
+        right_icon.setPixmap(icon.pixmap(24, 24))
+        warning_layout.addWidget(right_icon)
+        warning_layout.addStretch()
+        warning_policy = self.feet_warning.sizePolicy()
+        warning_policy.setRetainSizeWhenHidden(True)
+        self.feet_warning.setSizePolicy(warning_policy)
         self.feet_warning.hide()
         opacity = QGraphicsOpacityEffect(self.feet_warning)
         self.feet_warning.setGraphicsEffect(opacity)

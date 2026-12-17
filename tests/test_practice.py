@@ -97,6 +97,8 @@ class PracticeTests(unittest.TestCase):
     def test_feet_warning_requires_sustained_missing_and_clears(self):
         self.publish()
         self.page.items.setCurrentRow(0)
+        self.app.processEvents()
+        camera_before = self.page.camera_preview.geometry()
         missing = pose()
         missing.pose_landmarks[0][27].visibility = 0.0
         self.page.on_sample(0, missing)
@@ -105,6 +107,8 @@ class PracticeTests(unittest.TestCase):
         self.assertTrue(self.page.feet_warning.isHidden())
         self.page.on_sample(1500, missing)
         self.assertFalse(self.page.feet_warning.isHidden())
+        self.app.processEvents()
+        self.assertEqual(self.page.camera_preview.geometry(), camera_before)
         self.assertEqual(self.page.warning_animation.loopCount(), -1)
         self.page.on_sample(1550, pose())
         self.assertTrue(self.page.feet_warning.isHidden())
