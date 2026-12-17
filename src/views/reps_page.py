@@ -3,11 +3,12 @@ import filecmp
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtMultimediaWidgets import QVideoWidget
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from ui.button import BackButton
 from ui.clickable_list import ClickableList
 from ui.routes import Page
+from ui.video_preview import VideoPreview
 
 
 def rep_clips(routine, directory):
@@ -49,13 +50,15 @@ class RepsPage(QWidget):
         self.items.currentRowChanged.connect(self.play)
         self.items.itemClicked.connect(lambda _: self.play(self.items.currentRow()))  # replay
         row.addWidget(self.items, 1)
-        video = QVideoWidget()
+        video = VideoPreview()
+        video.start_time.hide()
+        video.end_time.hide()
         self.player = QMediaPlayer(self)
         self.player.setLoops(QMediaPlayer.Loops.Infinite.value)
-        self.player.setVideoOutput(video)
+        self.player.setVideoSink(video.sink)
         row.addWidget(video, 4)
         layout.addLayout(row, 1)
-        back = QPushButton("Back")
+        back = BackButton()
         back.clicked.connect(lambda: navigate(Page.DOCTOR))
         layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
 
@@ -67,7 +70,7 @@ class RepsPage(QWidget):
         self.title.setText(routine.name)
         self.clips = rep_clips(routine, self.state.directory)
         self.items.clear()
-        self.items.addItems([f"Rep {number}" for number in range(1, len(self.clips) + 1)])
+        self.items.addItems([f"Rep #{number}" for number in range(1, len(self.clips) + 1)])
         selected = 0
         for index, clip in enumerate(self.clips):
             try:

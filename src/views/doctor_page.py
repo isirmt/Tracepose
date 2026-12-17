@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import BackButton, Button
+from ui.confirmation_dialog import confirm
 from ui.page_title import PageTitle
 from ui.rounded_line_edit import RoundedLineEdit
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
@@ -229,14 +230,12 @@ class DoctorPage(QWidget):
                     if routine_problem(r, rep_clips(r, self.state.directory))]
         if not routines:
             return
-        answer = QMessageBox.question(
+        confirmed = confirm(
             self, "Delete Data Wrong routines",
             f"Delete {len(routines)} Data Wrong routine(s) and their saved data?\n\n"
             + "\n".join(r.name for r in routines),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
         )
-        if answer != QMessageBox.StandardButton.Yes:
+        if not confirmed:
             return
         for routine in routines:
             if not routine_problem(routine, rep_clips(routine, self.state.directory)):
@@ -252,8 +251,7 @@ class DoctorPage(QWidget):
         self.navigate(Page.REPS)
 
     def remove(self, routine):
-        answer = QMessageBox.question(self, "Delete routine", f"Delete {routine.name} and its video?")
-        if answer == QMessageBox.StandardButton.Yes:
+        if confirm(self, "Delete routine", f"Delete {routine.name} and its video?"):
             try:
                 self.state.delete_routine(routine.routine_id)
             except OSError as error:

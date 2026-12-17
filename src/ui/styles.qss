@@ -173,6 +173,11 @@ QPushButton:hover {
     background-color: #edf3f7;
 }
 
+QMessageBox QPushButton {
+    border-radius: 18px;
+    min-width: 72px;
+}
+
 QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }

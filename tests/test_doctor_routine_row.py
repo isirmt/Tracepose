@@ -42,10 +42,10 @@ class DoctorRoutineRowTests(unittest.TestCase):
             app.processEvents()
             self.assertTrue(page.remove_invalid.isVisible())
             original_geometry = page.items.geometry()
-            with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+            with patch("views.doctor_page.confirm", return_value=False):
                 page.remove_invalid.click()
             self.assertEqual(len(state.routines), 3)
-            with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            with patch("views.doctor_page.confirm", return_value=True):
                 page.remove_invalid.click()
             app.processEvents()
             self.assertEqual([r.routine_id for r in state.routines], ["valid"])
