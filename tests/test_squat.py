@@ -88,6 +88,9 @@ class PatientCounterTests(unittest.TestCase):
             state = AppState(Path(folder))
             routine = Routine("one", "Demo", Path(folder) / "demo.mp4", exercise="other")
             state._routines[routine.routine_id] = routine
+            clips = Path(folder) / "reps" / routine.routine_id
+            clips.mkdir(parents=True)
+            (clips / "rep1.mp4").write_bytes(b"video")
             page = PatientPage(state, lambda _: None)
             self.addCleanup(page.close)
             page.show()

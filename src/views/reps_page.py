@@ -50,6 +50,7 @@ class RepsPage(QWidget):
         row.addWidget(self.items, 1)
         video = QVideoWidget()
         self.player = QMediaPlayer(self)
+        self.player.setLoops(QMediaPlayer.Loops.Infinite.value)
         self.player.setVideoOutput(video)
         row.addWidget(video, 4)
         layout.addLayout(row, 1)
@@ -66,7 +67,15 @@ class RepsPage(QWidget):
         self.clips = rep_clips(routine, self.state.directory)
         self.items.clear()
         self.items.addItems([f"Rep {number}" for number in range(1, len(self.clips) + 1)])
-        self.items.setCurrentRow(0)
+        selected = 0
+        for index, clip in enumerate(self.clips):
+            try:
+                if filecmp.cmp(routine.video_path, clip, shallow=False):
+                    selected = index
+                    break
+            except OSError:
+                continue
+        self.items.setCurrentRow(selected)
 
     def play(self, row):
         if 0 <= row < len(self.clips):

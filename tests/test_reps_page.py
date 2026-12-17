@@ -32,13 +32,14 @@ class RepsPageTest(unittest.TestCase):
 
             doctor = window.pages[Page.DOCTOR]
             row = doctor.items.itemWidget(doctor.items.item(0))
-            self.assertIn("Squat (recommended reps: 3)", [w.text() for w in row.findChildren(QLabel)])
+            self.assertIn("Squat", [w.text() for w in row.findChildren(QLabel)])
             window.show()
             window.navigate(Page.DOCTOR)
             QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
             page = window.pages[Page.REPS]
             self.assertIs(window.stack.currentWidget(), page)
             self.assertEqual(page.items.count(), 3)
+            self.assertEqual(page.items.currentRow(), 1)
             next(b for b in page.findChildren(QPushButton) if b.text() == "Back").click()
             self.assertIs(window.stack.currentWidget(), doctor)
             window.close()

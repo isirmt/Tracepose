@@ -64,13 +64,15 @@ class OpenVideoFlow(unittest.TestCase):
 
             total = clip.start.maximum()
             clip.end.setValue(total // 2)
+            self.assertFalse(clip.save.isEnabled())
+            click(clip, "Clip as Rep")
             click(clip, "Finish")
             self.wait_until(lambda: window.stack.currentWidget() is doctor)
 
             self.assertEqual([r.name for r in state.routines], ["Squat copy"])
             loaded, = AppState(Path(folder)).routines
             self.assertEqual((loaded.exercise, loaded.target_reps, loaded.dtw_threshold),
-                             ("auto", 10, 0.50))
+                             ("auto", 10, 0.30))
             self.assertEqual(doctor.items.count(), 1)
             saved = video_seconds(state.routines[0].video_path)
             self.assertAlmostEqual(saved, total / 2000, delta=0.6)
@@ -87,7 +89,8 @@ class OpenVideoFlow(unittest.TestCase):
             state.registration.from_file = True
             window.navigate(Page.CLIPPING)
             clip = window.pages[Page.CLIPPING]
-            self.wait_until(lambda: clip.save.isEnabled())
+            self.wait_until(lambda: clip.next.isEnabled())
+            self.assertFalse(clip.save.isEnabled())
 
             clip.end.setValue(2000)
             clip.next.click()
@@ -95,6 +98,7 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertFalse(clip.next.isEnabled())
             clip.end.setValue(4000)
             clip.next.click()
+            clip.end.setValue(6000)  # An unconfirmed selection is not saved.
             clip.save.click()  # "Finish": the untouched rest is not saved
             self.wait_until(lambda: window.stack.currentWidget() is window.pages[Page.DOCTOR], 1200)
 

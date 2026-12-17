@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QApplication
 
 from core.pose_sequence import SequenceBuilder
 from core.practice import Assessment, summarize
-from models.app_state import AppState
+from models.app_state import AppState, Routine
 from views.patient_page import PatientPage
 
 
@@ -64,7 +64,12 @@ class PracticeTests(unittest.TestCase):
         draft.target_reps = target
         draft.dtw_threshold = 0.4
         self.state.publish(video, reference().to_bytes() if template else None)
-        return self.state.routines[-1]
+        routine = self.state.routines[-1]
+        clips = self.state.directory / "reps" / routine.routine_id
+        clips.mkdir(parents=True)
+        shutil.copyfile(video, clips / "rep1.mp4")
+        self.state.routines_changed.emit()
+        return routine
 
     def wait_for(self, condition):
         for _ in range(200):
@@ -81,11 +86,18 @@ class PracticeTests(unittest.TestCase):
     def squat(self, **kwargs):
         self.feed([0.5] * 20 + [0.6] * 15 + [0.5] * 10, **kwargs)
 
+    def test_selection_hides_routines_without_rep_clips(self):
+        self.publish()
+        invalid = Routine("missing", "Unavailable", self.state.directory / "missing.mp4")
+        self.state._routines[invalid.routine_id] = invalid
+        self.state.routines_changed.emit()
+        self.assertEqual(self.page.items.count(), 1)
+        self.assertEqual(self.page.items.item(0).text(), "Demo")
+
     def start(self):
         self.page.items.setCurrentRow(0)
         self.feed([0.5])
-        self.wait_for(self.page.toggle.isEnabled)
-        self.page.toggle.click()
+        self.wait_for(lambda: self.page.phase == "running")
 
     def test_target_and_ordered_results(self):
         self.publish()
@@ -127,12 +139,8 @@ class PracticeTests(unittest.TestCase):
                 page.items.setCurrentRow(row)
                 self.assertEqual(page.target.value(), 10)
                 page.target.setValue(1)
-                if exercise == "other":
-                    self.assertIsNone(page.worker)
-                    page.confirm.click()
                 self.feed([.5])
-                self.wait_for(page.toggle.isEnabled)
-                page.toggle.click()
+                self.wait_for(lambda: page.phase == "running")
                 for result in frames:
                     self.now += 50
                     page.camera_preview.sample.emit(self.now, result)
@@ -157,14 +165,10 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(page.progress.maximum(), 2)
         self.assertEqual(page.progress.text(), "0 / 2")
         self.feed([.5])
-        self.wait_for(page.toggle.isEnabled)
+        self.wait_for(lambda: page.phase == "running")
         self.assertNotIn("0.40", page.reference.text())
-        page.toggle.click()
-        self.assertFalse(page.target.isEnabled())
+        self.assertTrue(page.target.isEnabled())
         self.squat()
-        page.toggle.click()
-        self.assertFalse(page.target.isEnabled())
-        page.toggle.click()
         self.squat()
         self.wait_for(lambda: page.phase == "results")
         self.assertIn("2 / 2", page.results.summary.text())
@@ -181,16 +185,11 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(self.state.routines[0].target_reps, 7)
         self.assertEqual(path.read_bytes(), saved)
 
-    def test_pause_and_partial_result(self):
+    def test_early_finish_and_partial_result(self):
         self.publish()
         self.page.items.setCurrentRow(0)
         self.page.target.setValue(5)
         self.start()
-        self.feed([0.5] * 20 + [0.6] * 15)
-        self.page.toggle.click()
-        self.squat()
-        self.assertEqual(self.page.completed, 0)
-        self.page.toggle.click()
         self.squat(missing=True)
         self.page.end.click()
         self.wait_for(lambda: self.page.phase == "results")
@@ -198,7 +197,7 @@ class PracticeTests(unittest.TestCase):
         self.assertIn("1 / 5", self.page.results.summary.text())
         self.assertNotIn("%", self.page.results.summary.text())
 
-    def test_old_routine_requires_confirmation_and_does_not_write_back(self):
+    def test_old_routine_is_prepared_and_does_not_write_back(self):
         routine = self.publish(template=False)
         path = routine.video_path.with_suffix(".json")
         original = json.dumps({"name": "Old"})
@@ -210,11 +209,8 @@ class PracticeTests(unittest.TestCase):
         page = PatientPage(state, lambda _: None)
         self.addCleanup(page.close)
         page.show()
-        page.items.setCurrentRow(0)
-        self.assertIsNone(page.worker)
-        self.assertTrue(page.confirm.isVisible())
         with patch("core.practice.extract_sequence", return_value=reference()) as extract:
-            page.confirm.click()
+            page.items.setCurrentRow(0)
             self.wait_for(lambda: page.ready)
             extract.assert_called_once()
         self.assertEqual(path.read_text(), original)
@@ -238,9 +234,9 @@ class PracticeTests(unittest.TestCase):
             self.assertTrue(entered.wait(2))
             self.page.items.setCurrentRow(1)
         QTest.qWait(10)
-        self.assertIsNone(self.page.worker)
+        self.assertIsNotNone(self.page.worker)
         self.assertFalse(self.page.ready)
-        self.assertIn("Playback only", self.page.reference.text())
+        self.assertEqual(self.page.routine.exercise, "other")
 
     def test_demo_playback_and_release(self):
         self.publish()
@@ -256,8 +252,7 @@ class PracticeTests(unittest.TestCase):
         self.publish(exercise="other")
         routine = self.publish(target=5)
         self.page.items.setCurrentRow(0)
-        self.assertTrue(self.page.toggle.isHidden())
-        self.assertIsNone(self.page.worker)
+        self.assertIsNotNone(self.page.worker)
         routine.motion_template.unlink()
         with patch("core.practice.extract_sequence", return_value=reference()) as extract:
             self.page.items.setCurrentRow(1)
@@ -275,7 +270,7 @@ class PracticeTests(unittest.TestCase):
         self.page.items.setCurrentRow(0)
         self.feed([0.5])
         self.wait_for(lambda: "Cannot compare" in self.page.reference.text())
-        self.assertFalse(self.page.toggle.isEnabled())
+        self.assertNotEqual(self.page.phase, "running")
 
     def test_threshold_is_inclusive(self):
         results = [Assessment(0.4), Assessment(0.401), Assessment(None, "gap")]

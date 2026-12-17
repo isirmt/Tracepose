@@ -130,7 +130,7 @@ class DoctorPage(QWidget):
             row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
             row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
-            name = QLabel(f"{routine.name} (recommended reps: {reps})" if reps else routine.name)
+            name = QLabel(routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
             name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
