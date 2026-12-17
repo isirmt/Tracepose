@@ -123,10 +123,10 @@ class PracticeTests(unittest.TestCase):
         self.feed([0.5])
         self.wait_for(lambda: self.page.phase == "running")
 
-    def test_gaussian_score_around_threshold(self):
-        for distance, expected in [(0, 100), (0.15, 88), (0.29, 62), (0.30, 60),
-                                   (0.30001, 60), (0.31, 58), (0.40, 40),
-                                   (0.60, 13), (None, None)]:
+    def test_score_spreads_typical_distances(self):
+        for distance, expected in [(0, 100), (0.09, 100), (0.10, 99), (0.30, 29),
+                                   (0.30001, 29), (0.31, 24), (0.40, 4),
+                                   (0.60, 0), (None, None)]:
             with self.subTest(distance=distance):
                 self.assertEqual(Assessment(distance).score(0.30), expected)
         self.assertEqual(Assessment(0.62).score(0.60), 58)

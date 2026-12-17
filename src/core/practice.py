@@ -1,6 +1,7 @@
 """Offline DTW on completed repetitions. Detection is independent of comparability."""
 
 from dataclasses import dataclass
+from math import exp
 
 from .compare_recordings import interval_features
 from .dtw import calculate_dtw
@@ -31,10 +32,15 @@ class Assessment:
         return self.distance is not None and self.distance <= threshold
 
     def score(self, threshold):
-        """Gaussian similarity with 100 at zero distance and 60 at the threshold."""
+        """At the default limit, score 99 at 0.10 and spread 0.15 to 0.25 over 35 points."""
         if self.distance is None:
             return None
-        return round(100 * 0.6 ** ((self.distance / threshold) ** 2))
+        ratio = self.distance / threshold
+        if ratio <= 1:
+            # Quadratic through (1/3, 99), (2/3, 74) and (1, 29).
+            return min(100, round(104 + 15 * ratio - 90 * ratio ** 2))
+        # Continue with the same slope at the limit and taper toward zero.
+        return round(29 * exp(-(ratio - 1) * 165 / 29))
 
 
 def encouragement(score, previous_best):
