@@ -62,14 +62,23 @@ class DoctorFlow(unittest.TestCase):
             clip.end.setValue(1500)
             clip.next.click()
             self.assertTrue(clip.save.isEnabled())
-            with patch("views.clipping_page.export_clip", side_effect=OSError("test failure")):
+            def fail_export(*_):
+                self.assertTrue(clip.saving)
+                self.assertTrue(clip.save_progress.isVisible())
+                self.assertIn("Saving rep 1 of 1", clip.save_progress.log.toPlainText())
+                raise OSError("test failure")
+
+            with patch("views.clipping_page.export_clip", side_effect=fail_export):
                 clip.save.click()
             self.assertFalse(state.routines)
+            self.assertFalse(clip.saving)
+            self.assertTrue(clip.save_progress.isHidden())
+            self.assertIn("test failure", clip.message.text())
             self.assertTrue(clip.save.isEnabled())
             self.assertEqual(state.registration.recording, source)
             clip.save.click()
             for _ in range(200):
-                if clip.output is None:
+                if window.stack.currentWidget() is doctor:
                     break
                 QTest.qWait(50)
             self.assertIs(window.stack.currentWidget(), doctor, clip.message.text())
