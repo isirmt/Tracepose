@@ -10,13 +10,25 @@ from ui.routes import Page
 
 
 def rep_clips(routine, directory):
-    """The saved rep videos of a routine; its demonstration video is a copy of one of them."""
+    """The saved rep videos in reps/<routine ID>."""
+    folder = directory / "reps" / routine.routine_id
+    if not folder.is_dir():
+        _adopt(routine, directory, folder)
+    return sorted(folder.glob("rep*.mp4"), key=lambda f: int(f.stem[3:]))
+
+
+def _adopt(routine, directory, target):
+    """Rename a folder made by the earlier version, which had a random name."""
     folders = sorted((directory / "reps").glob("*"), key=lambda f: f.stat().st_mtime, reverse=True)
     for folder in folders:
-        clips = sorted(folder.glob("rep*.mp4"), key=lambda f: int(f.stem[3:]))
-        if any(filecmp.cmp(routine.video_path, clip, shallow=False) for clip in clips):
-            return clips
-    return []
+        if (directory / f"routine-{folder.name}.json").exists():
+            continue  # belongs to another routine
+        if any(filecmp.cmp(routine.video_path, clip, shallow=False) for clip in folder.glob("rep*.mp4")):
+            try:
+                folder.rename(target)
+            except OSError:
+                pass  # in use; tried again next time
+            return
 
 
 class RepsPage(QWidget):

@@ -1,6 +1,7 @@
 """Shared registration draft and published routines."""
 
 import json
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -130,6 +131,9 @@ class AppState(QObject):
         folder = routine.video_path.parent / "csv"
         for report in folder.glob(f"*_{routine_id[:8]}.csv"):
             report.unlink(missing_ok=True)
+        reps = routine.video_path.parent / "reps" / routine_id
+        if reps.is_dir():
+            shutil.rmtree(reps)
         if routine.motion_template:
             routine.motion_template.unlink(missing_ok=True)
         routine.video_path.unlink(missing_ok=True)

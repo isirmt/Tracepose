@@ -1,6 +1,5 @@
 ﻿import logging
 import shutil
-from uuid import uuid4
 
 from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
@@ -166,6 +165,10 @@ class ClippingPage(QWidget):
         self.navigate(Page.ROUTINE_NAME)
 
     def hideEvent(self, event):
+        # Leaving without a published routine (Back/Retake): remove its rep clips.
+        if self.folder and self.output is None and not self.final.with_suffix(".json").exists():
+            shutil.rmtree(self.folder, ignore_errors=True)
+            self.folder, self.clips, self.reps, self.saved = None, [], [], 0
         self.player.stop()
         self.player.setSource(QUrl())
         super().hideEvent(event)
@@ -186,8 +189,9 @@ class ClippingPage(QWidget):
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.reps[self.saved]
         try:
-            if self.folder is None:  # a subfolder, so reps are not listed as routines
-                self.folder = self.state.directory / "reps" / uuid4().hex
+            if self.folder is None:  # reps/<routine ID>, so deleting the routine finds it
+                self.final = self.state.new_clip_path()
+                self.folder = self.state.directory / "reps" / self.final.stem.removeprefix("routine-")
             self.folder.mkdir(parents=True, exist_ok=True)
             self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
@@ -238,7 +242,7 @@ class ClippingPage(QWidget):
                 video = found[closest]
             elif found:
                 template = video.with_suffix(".template").read_bytes()
-            self.output = self.state.new_clip_path()
+            self.output = self.final
             shutil.copyfile(video, self.output)
             name = self.state.registration.name  # publish() clears the draft
             self.state.publish(self.output, template)
