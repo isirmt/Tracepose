@@ -19,6 +19,7 @@ from ui.routes import Page
 class RegisterCameraPage(QWidget):
     def __init__(self, state, navigate):
         super().__init__()
+        self.setObjectName("styledPage")
         self.state = state
         self.navigate = navigate
         self.camera = None
@@ -43,6 +44,7 @@ class RegisterCameraPage(QWidget):
         self.message = QLabel()
         self.message.setWordWrap(True)
         self.stop = Button("Stop Record")
+        self.stop.setObjectName("primaryButton")
         self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
         self.back = BackButton()
         self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
