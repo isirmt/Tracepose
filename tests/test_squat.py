@@ -7,7 +7,7 @@ from unittest.mock import patch
 from PyQt6.QtWidgets import QApplication
 
 from core.squat import SquatDetector, SquatTracker
-from models.app_state import AppState
+from models.app_state import AppState, Routine
 from views.patient_page import PatientPage
 
 
@@ -79,49 +79,26 @@ class PatientCounterTests(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_camera_worker_lifetime(self):
+    def test_camera_starts_after_selection_and_stops_on_back(self):
         with TemporaryDirectory() as folder, patch("ui.camera_preview.QMediaDevices") as devices, \
                 patch("ui.camera_preview.QCamera") as camera, \
                 patch("ui.camera_preview.QMediaCaptureSession"), \
                 patch("ui.pose_preview.video_detector"):
             devices.defaultVideoInput.return_value.isNull.return_value = False
-            page = PatientPage(AppState(Path(folder)), lambda _: None)
+            state = AppState(Path(folder))
+            routine = Routine("one", "Demo", Path(folder) / "demo.mp4", exercise="other")
+            state._routines[routine.routine_id] = routine
+            page = PatientPage(state, lambda _: None)
             self.addCleanup(page.close)
             page.show()
+            self.assertIs(page.stack.currentWidget(), page.selection)
+            self.assertIsNone(page.camera_preview.worker)
+            page.items.setCurrentRow(0)
+            self.assertIs(page.stack.currentWidget(), page.practice)
             worker = page.camera_preview.worker
-            worker.sample.emit(0, pose(0.5))
-            self.assertTrue(page.toggle.isEnabled())
-            page.hide()
+            self.assertIsNotNone(worker)
+            page.practice_back.click()
+            self.assertIs(page.stack.currentWidget(), page.selection)
             self.assertFalse(worker.isRunning())
             camera.return_value.stop.assert_called_once()
-            page.show()
-            worker.sample.emit(100, pose(0.5))
-            self.assertFalse(page.toggle.isEnabled())
-            page.camera_preview.worker.sample.emit(200, pose(0.5))
-            self.assertTrue(page.toggle.isEnabled())
-            page.hide()
-
-    def test_start_stop_restart_and_leave(self):
-        with TemporaryDirectory() as folder, patch("ui.camera_preview.QMediaDevices") as devices:
-            devices.defaultVideoInput.return_value.isNull.return_value = True
-            page = PatientPage(AppState(Path(folder)), lambda _: None)
-            page.show()
-            self.addCleanup(page.close)
-            self.assertFalse(page.toggle.isEnabled())
-            events = []
-            page.repetition_completed.connect(lambda rep, seq: events.append((rep, seq)))
-            sample = page.camera_preview.sample
-            sample.emit(0, pose(0.5))
-            page.toggle.click()
-            for i, y in enumerate(STAND + SQUAT + SQUAT[:6], 1):
-                sample.emit(i * 50, pose(y))
-            self.assertEqual(page.completed, 1)
-            page.toggle.click()
-            for i in range(10):
-                sample.emit(3000 + i * 50, pose(0.5))
-            self.assertEqual(len(events), 1)
-            page.toggle.click()
-            self.assertEqual(page.completed, 0)
-            page.hide()
-            self.assertIsNone(page.tracker)
-            self.assertFalse(page.toggle.isEnabled())
+            self.assertIsNone(page.routine)

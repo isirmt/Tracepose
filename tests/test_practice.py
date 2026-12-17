@@ -147,7 +147,7 @@ class PracticeTests(unittest.TestCase):
         path = routine.video_path.with_suffix(".json")
         saved = path.read_bytes()
         page = self.page
-        self.assertTrue(page.target.isHidden())
+        self.assertFalse(page.target.isVisible())
         page.items.setCurrentRow(0)
         self.assertTrue(page.target.isVisible())
         self.assertEqual((page.target.minimum(), page.target.maximum()), (1, 100))
@@ -173,8 +173,8 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(page.target.value(), 2)
         page.target.setValue(4)
         self.assertEqual(page.count.text(), "0 / 4 reps")
-        page.free.click()
-        self.assertTrue(page.target.isHidden())
+        page.practice_back.click()
+        self.assertFalse(page.target.isVisible())
         page.items.setCurrentRow(0)
         self.assertEqual(page.target.value(), 7)
         self.assertEqual(self.state.routines[0].target_reps, 7)
@@ -249,7 +249,7 @@ class PracticeTests(unittest.TestCase):
         self.wait_for(lambda: demo.player.position() > 0)
         demo.play.click()
         self.assertFalse(demo.player.isPlaying())
-        self.page.free.click()
+        self.page.practice_back.click()
         self.assertTrue(demo.player.source().isEmpty())
 
     def test_routine_id_and_missing_template(self):
