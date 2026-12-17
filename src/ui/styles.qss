@@ -46,6 +46,16 @@ QPushButton#backButton:hover {
     background-color: #164f5a;
 }
 
+QPushButton#removeRoutineButton {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+}
+
+QPushButton#removeRoutineButton:hover {
+    background-color: #fce9ed;
+}
+
 QPushButton#primaryButton {
     background-color: #386f8c;
     color: white;
