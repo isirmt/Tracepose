@@ -130,6 +130,10 @@ QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }
 
+QPushButton#undoRepButton {
+    padding: 0;
+}
+
 QPushButton#backButton {
     background-color: #1F5966;
     color: #eee;

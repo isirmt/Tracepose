@@ -100,6 +100,14 @@ class ClippingPage(QWidget):
         self.preview = Button("Play selection")
         self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
+        self.undo = Button()
+        self.undo.setObjectName("undoRepButton")
+        self.undo.set_icon("undo-2")
+        self.undo.setFixedSize(44, 44)
+        self.undo.setAccessibleName("Undo the last marked repetition")
+        self.undo.setToolTip("Undo the last marked repetition")
+        self.undo.setEnabled(False)
+        self.undo.clicked.connect(self.undo_rep)
         self.next = Button("Mark as Rep")
         self.next.setObjectName("markRepButton")
         self.next.clicked.connect(self.next_rep)
@@ -115,6 +123,7 @@ class ClippingPage(QWidget):
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)
         buttons.addStretch()
+        buttons.addWidget(self.undo)
         buttons.addWidget(self.next)
         buttons.addWidget(self.save)
         layout.addLayout(buttons)
@@ -154,6 +163,7 @@ class ClippingPage(QWidget):
             widget.setEnabled(enabled)
         self.timeline.setEnabled(enabled)
         self.save.setEnabled(enabled and bool(self.reps))
+        self.undo.setEnabled(enabled and bool(self.reps))
         self.back.setEnabled(self.output is None)
         self.update_mark_appearance()
 
@@ -202,8 +212,31 @@ class ClippingPage(QWidget):
         self.next.setEnabled(False)
         self.update_mark_appearance()
         self.save.setEnabled(True)
+        self.undo.setEnabled(True)
         self.message.clear()
         self.message.hide()
+
+    def undo_rep(self):
+        if not self.reps or self.saving:
+            return
+        if self.saved == len(self.reps):
+            clip = self.clips[-1]
+            try:
+                clip.with_suffix(".template").unlink(missing_ok=True)
+                clip.unlink(missing_ok=True)
+            except OSError as error:
+                self.message.setText(f"Could not undo rep: {error}")
+                self.message.show()
+                return
+            self.clips.pop()
+            self.saved -= 1
+        start, end = self.reps.pop()
+        for slider, value in ((self.start, start), (self.end, end)):
+            slider.blockSignals(True)
+            slider.setValue(value)
+            slider.blockSignals(False)
+        self.undo.setEnabled(bool(self.reps))
+        self.adjust()
 
     def play(self):
         self.player.setPosition(self.start.value())

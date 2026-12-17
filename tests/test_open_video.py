@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import QApplication, QComboBox, QDoubleSpinBox, QLineEdit, 
 from models.app_state import AppState
 from ui.main_window import MainWindow
 from ui.routes import Page
+from views.clipping_page import ClippingPage
 
 VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
 
@@ -106,6 +107,7 @@ class OpenVideoFlow(unittest.TestCase):
             clip = window.pages[Page.CLIPPING]
             self.wait_until(lambda: clip.next.isEnabled())
             self.assertFalse(clip.save.isEnabled())
+            self.assertFalse(clip.undo.isEnabled())
             self.assertEqual(clip.rep_badge.text(), "Rep #1")
 
             clip.end.setValue(2000)
@@ -114,6 +116,12 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertEqual(clip.start.value(), 2000)  # starts where rep 1 ended
             self.assertFalse(clip.next.isEnabled())
             clip.end.setValue(4000)
+            clip.next.click()
+            self.assertTrue(clip.undo.isEnabled())
+            clip.undo.click()
+            self.assertEqual(clip.reps, [(0, 2000)])
+            self.assertEqual((clip.start.value(), clip.end.value()), (2000, 4000))
+            self.assertEqual(clip.rep_badge.text(), "Rep #2")
             clip.next.click()
             clip.end.setValue(6000)  # An unconfirmed selection is not saved.
             clip.save.click()  # "Finish": the untouched rest is not saved
@@ -124,6 +132,29 @@ class OpenVideoFlow(unittest.TestCase):
             for routine in state.routines:
                 self.assertEqual(routine.exercise, "auto")
                 self.assertAlmostEqual(video_seconds(routine.video_path), 2, delta=0.3)
+
+    def test_undo_removes_already_exported_rep_after_failure(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            page = ClippingPage(AppState(root), lambda _: None)
+            page.start.setRange(0, 5000)
+            page.end.setRange(0, 5000)
+            clip = root / "rep1.mp4"
+            template = clip.with_suffix(".template")
+            clip.write_bytes(b"video")
+            template.write_bytes(b"template")
+            page.reps = [(500, 1500)]
+            page.saved = 1
+            page.clips = [clip]
+            page.undo_rep()
+            self.assertEqual(page.reps, [])
+            self.assertEqual(page.saved, 0)
+            self.assertFalse(clip.exists())
+            self.assertFalse(template.exists())
+            self.assertEqual((page.start.value(), page.end.value()), (500, 1500))
+            self.assertFalse(page.save.isEnabled())
+            self.assertFalse(page.undo.isEnabled())
+            page.close()
 
 
 if __name__ == "__main__":
