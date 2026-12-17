@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QStandardPaths, Qt
+from PyQt6.QtCore import QStandardPaths, QThreadPool, Qt
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
     QFileDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 
 from ui.button import BackButton, Button
 from ui.page_title import PageTitle
+from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 
 from models.app_state import AppState
 from ui.routes import Page
@@ -64,6 +65,8 @@ class DoctorPage(QWidget):
         super().__init__()
         self.state = state
         self.navigate = navigate
+        self.thumbnail_generation = 0
+        self.thumbnail_tasks = {}
         self.setObjectName("styledPage")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(12, 9, 9, 12)
@@ -139,15 +142,23 @@ class DoctorPage(QWidget):
             self.navigate(Page.ROUTINE_NAME)
 
     def refresh(self):
+        self.thumbnail_generation += 1
+        generation = self.thumbnail_generation
+        thumbnails = []
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
         has_invalid = False
         for routine in self.state.routines:
-            reps = len(rep_clips(routine, self.state.directory))
+            clips = rep_clips(routine, self.state.directory)
+            reps = len(clips)
             has_invalid |= not bool(reps)
             row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
             row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
+            row.thumbnail = QLabel()
+            row.thumbnail.setFixedSize(72, 72)
+            row.thumbnail.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            layout.addWidget(row.thumbnail)
             name = QLabel(routine.name)
             name.setTextFormat(Qt.TextFormat.PlainText)
             name.setWordWrap(True)
@@ -182,9 +193,30 @@ class DoctorPage(QWidget):
                 for widget in row.findChildren(QWidget):
                     widget.setToolTip(tooltip)
             item = QListWidgetItem(self.items)
+            item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
+            if clips:
+                thumbnails.append((routine, clips))
         self.remove_invalid.setVisible(has_invalid)
+        if thumbnails:
+            task = ThumbnailTask(generation, thumbnails)
+            self.thumbnail_tasks[generation] = task
+            task.signals.ready.connect(self.thumbnail_ready)
+            task.signals.finished.connect(self.thumbnail_finished)
+            QThreadPool.globalInstance().start(task)
+
+    def thumbnail_ready(self, generation, routine_id, image):
+        if generation != self.thumbnail_generation:
+            return
+        for index in range(self.items.count()):
+            item = self.items.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) == routine_id:
+                self.items.itemWidget(item).thumbnail.setPixmap(square_thumbnail(image))
+                break
+
+    def thumbnail_finished(self, generation):
+        self.thumbnail_tasks.pop(generation, None)
 
     def remove_invalid_routines(self):
         routines = [r for r in self.state.routines if not rep_clips(r, self.state.directory)]

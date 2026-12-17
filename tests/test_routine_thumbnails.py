@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import QApplication
 from models.app_state import AppState, Routine
 from ui.routine_thumbnails import checkpoint_thumbnail
 from views.patient_page import PatientPage
+from views.doctor_page import DoctorPage
 
 
 class RoutineThumbnailTests(unittest.TestCase):
@@ -65,4 +66,27 @@ class RoutineThumbnailTests(unittest.TestCase):
                         break
                     QTest.qWait(10)
                 self.assertFalse(page.items.item(0).icon().isNull())
+                page.close()
+
+    def test_thumbnail_appears_in_doctor_list(self):
+        app = QApplication.instance() or QApplication([])
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            clips = root / "reps" / "one"
+            clips.mkdir(parents=True)
+            (clips / "rep1.mp4").write_bytes(b"video")
+            state = AppState(root)
+            state._routines["one"] = Routine("one", "Example", root / "demo.mp4")
+            image = QImage(64, 48, QImage.Format.Format_RGB888)
+            image.fill(QColor("green"))
+            with patch("ui.routine_thumbnails.checkpoint_thumbnail", return_value=image):
+                page = DoctorPage(state, lambda _: None)
+                row = page.items.itemWidget(page.items.item(0))
+                for _ in range(100):
+                    app.processEvents()
+                    if row.thumbnail.pixmap() is not None and not row.thumbnail.pixmap().isNull():
+                        break
+                    QTest.qWait(10)
+                self.assertEqual(row.thumbnail.pixmap().size().width(), 72)
+                self.assertEqual(row.thumbnail.pixmap().size().height(), 72)
                 page.close()

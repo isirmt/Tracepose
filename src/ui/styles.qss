@@ -53,6 +53,10 @@ QPushButton:hover {
     background-color: #edf3f7;
 }
 
+QPushButton#markRepButton[needsRep="true"] {
+    color: #b45309;
+}
+
 QPushButton#backButton {
     background-color: #1F5966;
     color: #eee;

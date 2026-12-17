@@ -65,7 +65,10 @@ class OpenVideoFlow(unittest.TestCase):
             total = clip.start.maximum()
             clip.end.setValue(total // 2)
             self.assertFalse(clip.save.isEnabled())
-            click(clip, "Clip as Rep")
+            self.assertEqual(clip.save.objectName(), "primaryButton")
+            self.assertTrue(clip.next.property("needsRep"))
+            click(clip, "Mark as Rep")
+            self.assertFalse(clip.next.property("needsRep"))
             click(clip, "Finish")
             self.wait_until(lambda: window.stack.currentWidget() is doctor)
 

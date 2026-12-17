@@ -1,7 +1,9 @@
 ﻿import logging
 import shutil
+from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
+from PyQt6.QtCore import QProcess, QSize, QThread, Qt, QUrl
+from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
@@ -42,6 +44,7 @@ class TemplateWorker(QThread):
 class ClippingPage(QWidget):
     def __init__(self, state, navigate):
         super().__init__()
+        self.setObjectName("styledPage")
         self.state = state
         self.navigate = navigate
         self.process = QProcess(self)
@@ -83,9 +86,17 @@ class ClippingPage(QWidget):
         self.preview = Button("Play selection")
         self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
-        self.next = Button("Clip as Rep")
+        self.next = Button("Mark as Rep")
+        self.next.setObjectName("markRepButton")
         self.next.clicked.connect(self.next_rep)
+        self.update_mark_appearance()
         self.save = Button("Finish")
+        self.save.setObjectName("primaryButton")
+        self.save.set_icon("save-white")
+        icon = self.save.icon()
+        disabled_icon = Path(__file__).resolve().parent.parent / "assets" / "icons" / "save.svg"
+        icon.addFile(str(disabled_icon), QSize(), QIcon.Mode.Disabled)
+        self.save.setIcon(icon)
         self.save.clicked.connect(self.submit)
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)
@@ -112,6 +123,7 @@ class ClippingPage(QWidget):
             widget.setEnabled(enabled)
         self.save.setEnabled(enabled and bool(self.reps))
         self.back.setEnabled(self.output is None)
+        self.update_mark_appearance()
 
     def media_error(self, error, message):
         self.message.setText(f"Cannot preview recording: {message}")
@@ -136,6 +148,7 @@ class ClippingPage(QWidget):
         valid = draft.start_ms < draft.end_ms
         self.save.setEnabled(bool(self.reps))
         self.next.setEnabled(valid)
+        self.update_mark_appearance()
         self.preview.setEnabled(valid)
         self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
                            f"    Marking rep {len(self.reps) + 1}")
@@ -149,6 +162,7 @@ class ClippingPage(QWidget):
         self.end.setValue(self.end.maximum())
         self.adjust()
         self.next.setEnabled(False)
+        self.update_mark_appearance()
         self.save.setEnabled(True)
         self.message.setText(f"{len(self.reps)} rep(s) clipped. Adjust the range to clip another, "
                              "or click Finish.")
@@ -174,6 +188,16 @@ class ClippingPage(QWidget):
         self.player.stop()
         self.player.setSource(QUrl())
         super().hideEvent(event)
+
+    def update_mark_appearance(self):
+        needs_rep = not self.reps
+        if self.next.property("needsRep") == needs_rep:
+            return
+        self.next.setProperty("needsRep", needs_rep)
+        self.next.set_icon("flag-triangle-right-amber" if needs_rep else "flag-triangle-right")
+        self.next.style().unpolish(self.next)
+        self.next.style().polish(self.next)
+        self.next.update()
 
     def submit(self):
         if not self.reps:
