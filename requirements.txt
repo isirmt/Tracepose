@@ -1,9 +1,6 @@
-PyQt6>=6.6
-
-mediapipe
-
-opencv-python
-
-numpy
-scipy
-imageio-ffmpeg>=0.6
+PyQt6==6.12.1
+mediapipe==1.4.0
+opencv-python==5.1.0.95
+numpy==2.5.5
+scipy==1.18.1
+imageio-ffmpeg==0.8.2
