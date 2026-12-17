@@ -29,9 +29,24 @@ class CalculateDtwTests(unittest.TestCase):
         self.assertEqual(calculate_dtw(x, x), 0.0)
 
     def test_hand_computed_values(self):
-        self.assertEqual(calculate_dtw(np.array([[0], [1], [2]]), np.array([[0], [1], [1], [2]])), 0.0)
-        self.assertEqual(calculate_dtw(np.array([[0.], [0.]]), np.array([[1.]])), 1.0)
-        self.assertEqual(calculate_dtw(np.array([[0., 0.]]), np.array([[3., 4.]])), 5.0)
+        self.assertEqual(calculate_dtw(np.array([[0], [1], [2]], dtype=np.float32), np.array([[0], [1], [1], [2]], dtype=np.float32)), 0.0)
+        self.assertEqual(calculate_dtw(np.array([[0.], [0.]], dtype=np.float32), np.array([[1.]], dtype=np.float32)), 1.0)
+        self.assertEqual(calculate_dtw(np.array([[0., 0.]], dtype=np.float32), np.array([[3., 4.]], dtype=np.float32)), 5.0)
+
+    def test_tie_breaking_depends_on_input_order(self):
+        a = np.array([[0], [2], [0]], dtype=np.float32)
+        b = np.array([[0], [1], [0], [2]], dtype=np.float32)
+        self.assertAlmostEqual(calculate_dtw(a, b), 0.6)
+        self.assertAlmostEqual(calculate_dtw(b, a), 0.75)
+
+    def test_requires_float32_numpy_arrays(self):
+        valid = wave()
+        for bad in (valid.tolist(), valid.astype(np.float64), valid.astype(np.int32)):
+            with self.subTest(type=type(bad), dtype=getattr(bad, 'dtype', None)):
+                with self.assertRaises(TypeError):
+                    calculate_dtw(valid, bad)
+                with self.assertRaises(TypeError):
+                    calculate_dtw(bad, valid)
 
     def test_symmetric_and_returns_a_float(self):
         a, b = wave(90), stretch(wave(90, amplitude=0.7), 1.6)
@@ -54,7 +69,7 @@ class CalculateDtwTests(unittest.TestCase):
         x = wave()
         missing = x.copy()
         missing[5, 2] = np.nan
-        for bad in (missing, np.zeros((0, 9)), np.zeros((10, 6)), np.zeros(10), np.zeros((10, 9, 1))):
+        for bad in (missing, np.zeros((0, 9), dtype=np.float32), np.zeros((10, 6), dtype=np.float32), np.zeros(10, dtype=np.float32), np.zeros((10, 9, 1), dtype=np.float32)):
             with self.assertRaises(ValueError):
                 calculate_dtw(x, bad)
             with self.assertRaises(ValueError):
