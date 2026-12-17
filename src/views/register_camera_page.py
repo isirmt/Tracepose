@@ -74,6 +74,7 @@ class RegisterCameraPage(QWidget):
         self.message.hide()
         self.stop = Button("Stop Record")
         self.stop.setObjectName("primaryButton")
+        self.stop.set_icon("square")
         self.stop.clicked.connect(lambda: self.finish(Page.CLIPPING))
         self.back = BackButton()
         self.back.clicked.connect(lambda: self.finish(Page.ROUTINE_NAME))
