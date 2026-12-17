@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PyQt6.QtCore import QPropertyAnimation, QSize, QThreadPool, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
@@ -20,7 +20,7 @@ from ui.camera_preview import CameraPreview
 from ui.practice_worker import PracticeWorker
 from ui.repetition_progress import PROGRESS_COLORS, RepetitionProgress
 from ui.routine_demo import RoutineDemo
-from ui.routine_thumbnails import ThumbnailTask
+from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 from ui.routes import Page
 from views.practice_results import PracticeResults
 from views.reps_page import rep_clips
@@ -200,13 +200,7 @@ class PatientPage(QWidget):
         for index in range(self.items.count()):
             item = self.items.item(index)
             if item.data(Qt.ItemDataRole.UserRole) == routine_id:
-                side = min(image.width(), image.height())
-                image = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side)
-                pixmap = QPixmap.fromImage(image).scaled(
-                    self.items.iconSize(), Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-                item.setIcon(QIcon(pixmap))
+                item.setIcon(QIcon(square_thumbnail(image)))
                 break
 
     def thumbnail_finished(self, generation):

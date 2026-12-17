@@ -54,6 +54,8 @@ class OpenVideoFlow(unittest.TestCase):
             self.assertIs(window.stack.currentWidget(), clip)  # trimming page, not the camera
             self.assertEqual(clip.back.text(), "Back")
             self.wait_until(lambda: clip.start.maximum() > 0)
+            self.wait_until(lambda: len(clip.timeline.frames) > 0)
+            self.assertEqual(clip.timeline.duration, clip.start.maximum())
 
             click(clip, "Back")                                 # going back keeps the video
             self.assertIs(window.stack.currentWidget(), name)
@@ -65,7 +67,10 @@ class OpenVideoFlow(unittest.TestCase):
             total = clip.start.maximum()
             clip.end.setValue(total // 2)
             self.assertFalse(clip.save.isEnabled())
-            click(clip, "Clip as Rep")
+            self.assertEqual(clip.save.objectName(), "primaryButton")
+            self.assertTrue(clip.next.property("needsRep"))
+            click(clip, "Mark as Rep")
+            self.assertFalse(clip.next.property("needsRep"))
             click(clip, "Finish")
             self.wait_until(lambda: window.stack.currentWidget() is doctor)
 

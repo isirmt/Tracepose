@@ -1,7 +1,9 @@
 ﻿import logging
 import shutil
+from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QThread, Qt, QUrl
+from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, Qt, QUrl
+from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
@@ -9,6 +11,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ui.button import BackButton, Button
+from ui.clip_timeline import ClipTimeline, FrameTask
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -42,6 +45,7 @@ class TemplateWorker(QThread):
 class ClippingPage(QWidget):
     def __init__(self, state, navigate):
         super().__init__()
+        self.setObjectName("styledPage")
         self.state = state
         self.navigate = navigate
         self.process = QProcess(self)
@@ -51,6 +55,8 @@ class ClippingPage(QWidget):
         self.reps = []  # (start_ms, end_ms) of each marked repetition
         self.saved = 0  # how many of them are already saved
         self.clips, self.folder = [], None
+        self.frame_generation = 0
+        self.frame_tasks = {}
         self.player = QMediaPlayer(self)
         video = QVideoWidget()
         self.player.setVideoOutput(video)
@@ -66,14 +72,16 @@ class ClippingPage(QWidget):
         layout.addWidget(video, 1)
         self.times = QLabel()
         layout.addWidget(self.times)
-        self.start = QSlider(Qt.Orientation.Horizontal)
-        self.end = QSlider(Qt.Orientation.Horizontal)
-        for label, slider in [("Start", self.start), ("End", self.end)]:
-            row = QHBoxLayout()
-            row.addWidget(QLabel(label))
-            row.addWidget(slider)
-            layout.addLayout(row)
+        self.start = QSlider(Qt.Orientation.Horizontal, self)
+        self.end = QSlider(Qt.Orientation.Horizontal, self)
+        for slider in (self.start, self.end):
+            slider.hide()
             slider.valueChanged.connect(self.adjust)
+        self.timeline = ClipTimeline()
+        self.timeline.rangeChanged.connect(self.set_timeline_range)
+        self.timeline.seekRequested.connect(self.seek_timeline)
+        self.player.positionChanged.connect(self.timeline.set_position)
+        layout.addWidget(self.timeline)
         self.message = QLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
@@ -83,9 +91,17 @@ class ClippingPage(QWidget):
         self.preview = Button("Play selection")
         self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
-        self.next = Button("Clip as Rep")
+        self.next = Button("Mark as Rep")
+        self.next.setObjectName("markRepButton")
         self.next.clicked.connect(self.next_rep)
+        self.update_mark_appearance()
         self.save = Button("Finish")
+        self.save.setObjectName("primaryButton")
+        self.save.set_icon("save-white")
+        icon = self.save.icon()
+        disabled_icon = Path(__file__).resolve().parent.parent / "assets" / "icons" / "save.svg"
+        icon.addFile(str(disabled_icon), QSize(), QIcon.Mode.Disabled)
+        self.save.setIcon(icon)
         self.save.clicked.connect(self.submit)
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)
@@ -102,6 +118,14 @@ class ClippingPage(QWidget):
         self.times.clear()
         self.reps, self.saved = [], 0
         self.clips, self.folder = [], None  # exported repetitions, kept for averaging
+        self.frame_generation += 1
+        self.timeline.frames = []
+        self.timeline.set_duration(0)
+        self.timeline.set_range(0, 0)
+        task = FrameTask(self.frame_generation, draft.recording)
+        self.frame_tasks[self.frame_generation] = task
+        task.signals.ready.connect(self.frames_ready)
+        QThreadPool.globalInstance().start(task)
         self.message.setText("Loading recording…")
         self.controls(False)
         self.player.setSource(QUrl.fromLocalFile(str(draft.recording)))
@@ -110,8 +134,10 @@ class ClippingPage(QWidget):
     def controls(self, enabled):
         for widget in (self.start, self.end, self.save, self.preview, self.next):
             widget.setEnabled(enabled)
+        self.timeline.setEnabled(enabled)
         self.save.setEnabled(enabled and bool(self.reps))
         self.back.setEnabled(self.output is None)
+        self.update_mark_appearance()
 
     def media_error(self, error, message):
         self.message.setText(f"Cannot preview recording: {message}")
@@ -125,6 +151,7 @@ class ClippingPage(QWidget):
             slider.setRange(0, duration)
             slider.setValue(value)
             slider.blockSignals(False)
+        self.timeline.set_duration(duration)
         self.message.clear()
         self.controls(True)
         self.adjust()
@@ -134,8 +161,10 @@ class ClippingPage(QWidget):
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.start.value(), self.end.value()
         valid = draft.start_ms < draft.end_ms
+        self.timeline.set_range(draft.start_ms, draft.end_ms)
         self.save.setEnabled(bool(self.reps))
         self.next.setEnabled(valid)
+        self.update_mark_appearance()
         self.preview.setEnabled(valid)
         self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
                            f"    Marking rep {len(self.reps) + 1}")
@@ -149,6 +178,7 @@ class ClippingPage(QWidget):
         self.end.setValue(self.end.maximum())
         self.adjust()
         self.next.setEnabled(False)
+        self.update_mark_appearance()
         self.save.setEnabled(True)
         self.message.setText(f"{len(self.reps)} rep(s) clipped. Adjust the range to clip another, "
                              "or click Finish.")
@@ -156,6 +186,20 @@ class ClippingPage(QWidget):
     def play(self):
         self.player.setPosition(self.start.value())
         self.player.play()
+
+    def set_timeline_range(self, start, end):
+        self.start.setValue(start)
+        self.end.setValue(end)
+
+    def seek_timeline(self, position):
+        self.player.pause()
+        self.player.setPosition(position)
+
+    def frames_ready(self, generation, images):
+        self.frame_tasks.pop(generation, None)
+        if generation == self.frame_generation:
+            self.timeline.frames = images
+            self.timeline.update()
 
     def check_end(self, position):
         if position >= self.end.value() and self.player.isPlaying():
@@ -167,6 +211,7 @@ class ClippingPage(QWidget):
         self.navigate(Page.ROUTINE_NAME)
 
     def hideEvent(self, event):
+        self.frame_generation += 1
         # Leaving without a published routine (Back/Retake): remove its rep clips.
         if self.folder and self.output is None and not self.final.with_suffix(".json").exists():
             shutil.rmtree(self.folder, ignore_errors=True)
@@ -174,6 +219,16 @@ class ClippingPage(QWidget):
         self.player.stop()
         self.player.setSource(QUrl())
         super().hideEvent(event)
+
+    def update_mark_appearance(self):
+        needs_rep = not self.reps
+        if self.next.property("needsRep") == needs_rep:
+            return
+        self.next.setProperty("needsRep", needs_rep)
+        self.next.set_icon("flag-triangle-right-amber" if needs_rep else "flag-triangle-right")
+        self.next.style().unpolish(self.next)
+        self.next.style().polish(self.next)
+        self.next.update()
 
     def submit(self):
         if not self.reps:

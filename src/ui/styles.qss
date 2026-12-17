@@ -15,6 +15,12 @@ QLabel#missingData {
     color: #b45309;
 }
 
+QLabel#registerRoutineHeading {
+    color: #333;
+    font-size: 18px;
+    font-weight: bold;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;
@@ -47,6 +53,10 @@ QPushButton:hover {
     background-color: #edf3f7;
 }
 
+QPushButton#markRepButton[needsRep="true"] {
+    color: #b45309;
+}
+
 QPushButton#backButton {
     background-color: #1F5966;
     color: #eee;
@@ -69,6 +79,17 @@ QPushButton#removeRoutineButton {
 
 QPushButton#removeRoutineButton:hover {
     background-color: #fce9ed;
+}
+
+QPushButton#removeInvalidRoutines {
+    background-color: #fce8eb;
+    color: #881c39;
+    border: none;
+    font-weight: bold;
+}
+
+QPushButton#removeInvalidRoutines:hover {
+    background-color: #f8d5dc;
 }
 
 QPushButton#targetArrow {

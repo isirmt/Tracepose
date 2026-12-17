@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QLabel
+from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from models.app_state import AppState, Routine
 from ui.button import Button
@@ -13,6 +13,38 @@ from views.doctor_page import DoctorPage
 
 
 class DoctorRoutineRowTests(unittest.TestCase):
+    def test_bulk_delete_only_missing_reps_without_layout_shift(self):
+        app = QApplication.instance() or QApplication([])
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            state = AppState(root)
+            valid = Routine("valid", "Valid", root / "valid.mp4")
+            invalid = Routine("invalid", "Missing", root / "invalid.mp4")
+            for routine in (valid, invalid):
+                routine.video_path.write_bytes(routine.routine_id.encode())
+                state._routines[routine.routine_id] = routine
+            clips = root / "reps" / valid.routine_id
+            clips.mkdir(parents=True)
+            (clips / "rep1.mp4").write_bytes(b"valid")
+            page = DoctorPage(state, lambda _: None)
+            page.resize(1000, 700)
+            page.show()
+            app.processEvents()
+            self.assertTrue(page.remove_invalid.isVisible())
+            original_geometry = page.items.geometry()
+            with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+                page.remove_invalid.click()
+            self.assertEqual(len(state.routines), 2)
+            with patch("views.doctor_page.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+                page.remove_invalid.click()
+            app.processEvents()
+            self.assertEqual([r.routine_id for r in state.routines], ["valid"])
+            self.assertTrue(valid.video_path.exists())
+            self.assertFalse(invalid.video_path.exists())
+            self.assertTrue(page.remove_invalid.isHidden())
+            self.assertEqual(page.items.geometry(), original_geometry)
+            page.close()
+
     def test_row_opens_reps_and_delete_remains_separate(self):
         app = QApplication.instance() or QApplication([])
         with TemporaryDirectory() as directory:
