@@ -5,4 +5,5 @@ mediapipe
 opencv-python
 
 numpy
+scipy
 imageio-ffmpeg>=0.6

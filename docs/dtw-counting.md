@@ -17,6 +17,8 @@ One shared warping path for all columns. The local cost is the Euclidean distanc
 frame vectors, and the cost of the cheapest path is divided by its length. Identical inputs give
 exactly `0.0`. NaN/inf, empty input, or a different number of columns raise `ValueError`, so a
 missing value is never silently filled: skip the scoring and report it, as the handoff says.
+Inputs must be float32 NumPy arrays. Ties prefer diagonal, then up, then left; consequently,
+swapping the reference and patient can change the normalized distance.
 
 ## 2. Counting repetitions
 
@@ -84,6 +86,5 @@ metrics.
   have no goal field and `RoutineNamePage` no input for it.
 * **`PatientPage` is still a layout preview** ("0 / 10 times"). It needs a routine selection, a
   `LiveWorker`, and a result view.
-* **Size.** `calculate_dtw` is O(N·M) in time and memory: 0.2 s at 1000 × 1000, fine for single
-  repetitions. A 5-minute recording at 30 fps would be about 80 million cells (roughly 650 MB for the
-  cost matrix), so use `detect` for whole recordings.
+* **Size.** `calculate_dtw` takes O(N·M) time but keeps only one row of distances and accumulated
+  costs. Use `detect` to locate repetitions in whole recordings.

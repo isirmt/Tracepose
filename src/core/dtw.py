@@ -19,17 +19,17 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.ndimage import minimum_filter1d
-from scipy.spatial.distance import cdist
 
 INF = float("inf")
 
 
 def _as_series(x, name):
     """Validate a (frames, features) array.  Missing data is an error, never zero-filled."""
-    a = np.asarray(x)
+    if not isinstance(x, np.ndarray) or x.dtype != np.float32:
+        raise TypeError(f"{name} must be a float32 NumPy array")
+    a = x
     if a.ndim != 2 or a.shape[0] == 0 or a.shape[1] == 0:
         raise ValueError(f"{name} must be a non-empty (frames, features) array, got shape {a.shape}")
-    a = a.astype(np.float64, copy=False)
     if not np.isfinite(a).all():
         raise ValueError(f"{name} contains NaN or infinite values; skip scoring and report the "
                          "missing data instead of filling it in")
@@ -47,7 +47,8 @@ def calculate_dtw(reference: np.ndarray, patient: np.ndarray) -> float:
     (steps: diagonal, down, right) is divided by the number of cells on that path, so the
     result does not grow just because a recording is long.  Identical inputs give 0.0.
 
-    Raises ValueError for empty or non-2D input, a different number of columns, or any
+    Raises TypeError unless both inputs are float32 NumPy arrays. Raises ValueError
+    for empty or non-2D input, a different number of columns, or any
     NaN/inf (use PoseSequence.features(), which already rejects long gaps).
     """
     ref = _as_series(reference, "reference")
@@ -55,13 +56,15 @@ def calculate_dtw(reference: np.ndarray, patient: np.ndarray) -> float:
     if ref.shape[1] != pat.shape[1]:
         raise ValueError(f"reference has {ref.shape[1]} columns but patient has {pat.shape[1]}")
 
-    cost = cdist(ref, pat)                       # (N, M) Euclidean distance between frames
-    n, m = cost.shape
-    # only the previous row is needed: accumulated cost and number of cells on the best path
-    prev_d = np.cumsum(cost[0]).tolist()
+    # Convert before subtraction to avoid overflow in float32, and keep only one
+    # row of frame distances and the previous row of accumulated costs.
+    pat64 = pat.astype(np.float64)
+    m = len(pat)
+    row = np.linalg.norm(pat64 - ref[0].astype(np.float64), axis=1).tolist()
+    prev_d = np.cumsum(row).tolist()
     prev_len = list(range(1, m + 1))
-    for i in range(1, n):
-        row = cost[i].tolist()
+    for i in range(1, len(ref)):
+        row = np.linalg.norm(pat64 - ref[i].astype(np.float64), axis=1).tolist()
         cur_d = [prev_d[0] + row[0]] + [0.0] * (m - 1)
         cur_len = [prev_len[0] + 1] + [0] * (m - 1)
         for j in range(1, m):
