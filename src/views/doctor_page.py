@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtCore import QStandardPaths, QThreadPool, Qt
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
-    QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QAbstractItemView, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMessageBox, QVBoxLayout, QWidget,
 )
 
@@ -116,7 +116,7 @@ class DoctorPage(QWidget):
         heading_row.addWidget(self.remove_invalid)
         column.addLayout(heading_row)
         self.items = QListWidget()
-        self.items.setObjectName("doctorRoutineList")
+        self.items.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         column.addWidget(self.items)
         if state.load_errors:
             warning = QLabel("Some routines could not be loaded.")

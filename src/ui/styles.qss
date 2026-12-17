@@ -21,11 +21,24 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
-QListWidget#doctorRoutineList, QListWidget#patientRoutineList {
+QListWidget {
     background-color: white;
     border: none;
     border-radius: 14px;
     padding: 8px;
+    outline: none;
+}
+
+QListWidget::item {
+    border: none;
+    outline: none;
+}
+
+QListWidget::item:selected {
+    background-color: #eaf6fc;
+    color: #273849;
+    border: none;
+    outline: none;
 }
 
 QLineEdit#routineNameInput {
@@ -237,11 +250,6 @@ QPushButton#doctorButton:hover {
 
 QWidget#squatPractice QListWidget::item {
     padding: 6px 10px;
-}
-
-QWidget#squatPractice QListWidget::item:selected {
-    background: #dceef5;
-    color: #164761;
 }
 
 QWidget#squatPractice QProgressBar {

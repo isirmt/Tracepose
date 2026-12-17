@@ -59,12 +59,12 @@ class PatientPage(QWidget):
         selection_layout.setContentsMargins(0, 0, 0, 0)
         selection_layout.addWidget(PageTitle("Movement practice", icon="person-walking"))
         self.items = ClickableList()
-        self.items.setObjectName("patientRoutineList")
         self.items.setAccessibleName("Registered routines")
         self.items.setIconSize(QSize(72, 72))
         self.items.itemSelectionChanged.connect(self.select_routine)
         selection_layout.addWidget(self.items, 1)
         selection_back = BackButton()
+        self.selection_back = selection_back
         selection_back.clicked.connect(lambda: navigate(Page.HOME))
         selection_layout.addWidget(selection_back, alignment=Qt.AlignmentFlag.AlignLeft)
         body = QVBoxLayout(self.practice)
@@ -180,6 +180,7 @@ class PatientPage(QWidget):
     def clear_selection(self):
         self.items.blockSignals(True)
         self.items.clearSelection()
+        self.items.setCurrentRow(-1)
         self.items.blockSignals(False)
         self.release_worker()
         self.tracker = None
@@ -191,6 +192,7 @@ class PatientPage(QWidget):
         self.demo.select(None)
         self.stack.setCurrentWidget(self.selection)
         self.items.setEnabled(True)
+        self.selection_back.setFocus()
 
     def release_worker(self):
         worker, self.worker = self.worker, None
