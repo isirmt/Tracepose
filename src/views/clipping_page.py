@@ -78,6 +78,7 @@ class ClippingPage(QWidget):
         self.back = BackButton("Retake")
         self.back.clicked.connect(self.retake)
         self.preview = Button("Play selection")
+        self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
         self.next = Button("Next")
         self.next.clicked.connect(self.next_rep)

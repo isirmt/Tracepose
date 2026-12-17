@@ -207,6 +207,7 @@ class ReviewDialog(QDialog):
         self.timer.setInterval(max(1, round(1000 / (self.video.get(cv2.CAP_PROP_FPS) or 30))))
         self.timer.timeout.connect(self.advance)
         self.play = Button("Play")
+        self.play.set_icon("play")
         self.play.clicked.connect(self.toggle)
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(0, max(0, int(self.video.get(cv2.CAP_PROP_FRAME_COUNT))-1))
@@ -297,11 +298,13 @@ class ReviewDialog(QDialog):
         if self.timer.isActive():
             self.timer.stop()
             self.play.setText("Play")
+            self.play.set_icon("play")
         else:
             if self.slider.value() == self.slider.maximum():
                 self.slider.setValue(0)
             self.timer.start()
             self.play.setText("Pause")
+            self.play.set_icon("pause")
 
     def advance(self):
         if self.slider.value() == self.slider.maximum():

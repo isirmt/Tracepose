@@ -64,8 +64,10 @@ class DemoVideoPage(QWidget):
 
         # buttons
         choose_button = Button("Choose video")
+        choose_button.set_icon("file-up")
         choose_button.clicked.connect(self.choose_video)
         self.play_button = Button("Play")
+        self.play_button.set_icon("play")
         self.play_button.clicked.connect(self.toggle_play)
         back_5_button = Button("-5s")
         back_5_button.clicked.connect(lambda: self.skip(-SKIP_MS))
@@ -139,6 +141,7 @@ class DemoVideoPage(QWidget):
     def hideEvent(self, event) -> None:
         self.player.pause()
         self.play_button.setText("Play")
+        self.play_button.set_icon("play")
         super().hideEvent(event)
 
     # ---------- choosing and opening ----------
@@ -172,6 +175,7 @@ class DemoVideoPage(QWidget):
             slider.setRange(0, 0)
         self.time_label.setText("0:00.0 / 0:00.0")
         self.play_button.setText("Play")
+        self.play_button.set_icon("play")
         self.set_trim_enabled(False)
         QApplication.processEvents()
 
@@ -182,12 +186,14 @@ class DemoVideoPage(QWidget):
         if self.player.isPlaying():
             self.player.pause()
             self.play_button.setText("Play")
+            self.play_button.set_icon("play")
             return
         start, end = self.start_slider.value(), self.end_slider.value()
         if self.is_new and not (start <= self.player.position() < end):
             self.player.setPosition(start)
         self.player.play()
         self.play_button.setText("Pause")
+        self.play_button.set_icon("pause")
 
     def skip(self, delta_ms: int) -> None:
         """Jump forward (+) or backward (-) in the video."""
@@ -207,6 +213,7 @@ class DemoVideoPage(QWidget):
         self.end_slider.setValue(duration)
         self.update_trim_label()
         self.play_button.setText("Play")
+        self.play_button.set_icon("play")
 
     def on_position(self, position: int) -> None:
         # move the seek bar along (unless the user is dragging it)
@@ -219,6 +226,7 @@ class DemoVideoPage(QWidget):
             self.player.pause()
             self.player.setPosition(self.start_slider.value())
             self.play_button.setText("Play")
+            self.play_button.set_icon("play")
 
     # ---------- trimming ----------
     def set_trim_enabled(self, enabled: bool) -> None:

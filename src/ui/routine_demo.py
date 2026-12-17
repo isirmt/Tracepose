@@ -25,6 +25,7 @@ class RoutineDemo(QWidget):
         self.screen.addWidget(self.placeholder)
         self.screen.addWidget(self.video)
         self.play = Button("Play demo")
+        self.play.set_icon("play")
         self.play.clicked.connect(self.toggle)
         self.player.errorOccurred.connect(self.error)
         self.player.playbackStateChanged.connect(self.update_button)
@@ -53,6 +54,7 @@ class RoutineDemo(QWidget):
 
     def update_button(self):
         self.play.setText("Pause demo" if self.player.isPlaying() else "Play demo")
+        self.play.set_icon("pause" if self.player.isPlaying() else "play")
 
     def error(self, error, message):
         self.play.setEnabled(False)

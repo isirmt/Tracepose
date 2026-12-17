@@ -25,6 +25,7 @@ class DoctorPage(QWidget):
         layout.setContentsMargins(12, 9, 9, 12)
         actions = QVBoxLayout()
         register = Button("Record with Camera")
+        register.set_icon("video")
         title = QLabel("Doctor")
         title.setObjectName("heading")
         actions.addWidget(title)
@@ -39,6 +40,7 @@ class DoctorPage(QWidget):
             QStandardPaths.StandardLocation.MoviesLocation
         )
         open_video = Button("Choose Video File")
+        open_video.set_icon("file-up")
         open_video.setShortcut(QKeySequence.StandardKey.Open)
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
@@ -92,6 +94,7 @@ class DoctorPage(QWidget):
                 info.setToolTip("No 3D template saved. You can still review the video.")
                 layout.addWidget(info)
             review = Button("Review")
+            review.set_icon("clapperboard")
             review.clicked.connect(lambda _, r=routine: self.review(r))
             layout.addWidget(review)
             remove = Button("×")
