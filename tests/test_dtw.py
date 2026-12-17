@@ -1,14 +1,10 @@
 import unittest
-from pathlib import Path
 
 import numpy as np
 
 from core.dtw import calculate_dtw
 from core.selftest import DEMO, TEST, to_sequence
 from core.synthetic import synth_landmarks
-
-SQUAT = Path(__file__).resolve().parents[1] / "dataset" / "raw_videos" / "squats" / "Squat 1.mp4"
-
 
 def stretch(x, factor):
     """The same movement played `factor` times slower (>1) or faster (<1)."""
@@ -89,13 +85,6 @@ class CalculateDtwTests(unittest.TestCase):
         self.assertEqual(calculate_dtw(x, x), 0.0)
         self.assertLess(calculate_dtw(x, same), calculate_dtw(x, other) / 3)
 
-    @unittest.skipUnless(SQUAT.is_file(), "sample video not in this checkout")
-    def test_sample_video_compared_with_itself_and_at_other_speeds(self):
-        from core.pose_sequence import extract_sequence
-        x = extract_sequence(SQUAT).features([23, 25, 27], rate_hz=30)
-        self.assertEqual(calculate_dtw(x, x), 0.0)
-        for factor in (0.5, 2.0):
-            self.assertLess(calculate_dtw(x, stretch(x, factor)), 0.05)
 
 
 if __name__ == "__main__":

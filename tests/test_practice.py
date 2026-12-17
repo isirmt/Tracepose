@@ -16,9 +16,7 @@ from core.practice import Assessment, encouragement, summarize
 from core.score_history import ScoreHistory
 from models.app_state import AppState, Routine
 from views.patient_page import PatientPage
-
-
-VIDEO = Path(__file__).resolve().parents[1] / "dataset/raw_videos/squats/Squat 1.mp4"
+from video_fixture import make_video
 
 
 def pose(y=0.5, knee=0.0, missing=False):
@@ -43,6 +41,9 @@ class PracticeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        cls.video_dir = TemporaryDirectory()
+        cls.addClassCleanup(cls.video_dir.cleanup)
+        cls.video = make_video(cls.video_dir.name)
 
     def setUp(self):
         directory = TemporaryDirectory()
@@ -59,7 +60,7 @@ class PracticeTests(unittest.TestCase):
 
     def publish(self, target=3, exercise="squat", template=True):
         video = self.state.new_clip_path()
-        shutil.copyfile(VIDEO, video)
+        shutil.copyfile(self.video, video)
         draft = self.state.registration
         draft.name = "Demo"
         draft.exercise = exercise
