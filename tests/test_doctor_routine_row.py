@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QLabel
 
 from models.app_state import AppState, Routine
 from ui.button import Button
@@ -25,6 +25,10 @@ class DoctorRoutineRowTests(unittest.TestCase):
             app.processEvents()
             row = page.items.itemWidget(page.items.item(0))
             delete = row.findChild(Button, "removeRoutineButton")
+            warning = next(label for label in row.findChildren(QLabel) if label.text() == "Missing data")
+            self.assertIn("both feet", warning.toolTip())
+            self.assertEqual(row.toolTip(), warning.toolTip())
+            self.assertEqual(delete.toolTip(), warning.toolTip())
             with patch.object(page, "review") as review, patch.object(page, "remove") as remove:
                 QTest.mouseMove(row, QPoint(5, 5))
                 app.processEvents()

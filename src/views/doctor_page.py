@@ -132,9 +132,20 @@ class DoctorPage(QWidget):
             name.setWordWrap(True)
             name.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             layout.addWidget(name, 1)
+            tooltip = None
             if not routine.motion_template or not routine.motion_template.is_file():
-                info = QLabel("Video only")
-                info.setToolTip("No 3D template saved. You can still review the video.")
+                info = QWidget()
+                info_layout = QHBoxLayout(info)
+                info_layout.setContentsMargins(0, 0, 0, 0)
+                info_layout.setSpacing(4)
+                icon = QLabel()
+                icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "triangle-exclamation-point.svg"
+                icon.setPixmap(QIcon(str(icon_path)).pixmap(18, 18))
+                label = QLabel("Missing data")
+                label.setObjectName("missingData")
+                tooltip = "No motion data was saved. Please use a video showing both feet."
+                info_layout.addWidget(icon)
+                info_layout.addWidget(label)
                 layout.addWidget(info)
                 layout.addSpacing(8)
             layout.addWidget(row.review_hint)
@@ -145,6 +156,10 @@ class DoctorPage(QWidget):
             remove.setAccessibleName(f"Delete {routine.name}")
             remove.clicked.connect(lambda _, r=routine: self.remove(r))
             layout.addWidget(remove)
+            if tooltip:
+                row.setToolTip(tooltip)
+                for widget in row.findChildren(QWidget):
+                    widget.setToolTip(tooltip)
             item = QListWidgetItem(self.items)
             item.setSizeHint(row.sizeHint())
             self.items.setItemWidget(item, row)
