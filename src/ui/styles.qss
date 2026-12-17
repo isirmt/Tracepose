@@ -21,7 +21,7 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
-QListWidget#doctorRoutineList {
+QListWidget#doctorRoutineList, QListWidget#patientRoutineList {
     background-color: white;
     border: none;
     border-radius: 14px;
