@@ -34,6 +34,10 @@ class DoctorFlow(unittest.TestCase):
             doctor.register()
             name.name.setText("   ")
             button = next(b for b in name.findChildren(QPushButton) if b.text() == "Next")
+            self.assertEqual(name.objectName(), "styledPage")
+            self.assertEqual(button.objectName(), "primaryButton")
+            self.assertEqual(name.width() - button.geometry().right() - 1, 12)
+            self.assertEqual(name.height() - button.geometry().bottom() - 1, 12)
             self.assertFalse(button.isEnabled())
             name.name.setText("  Knee Raise  ")
             with patch("views.register_camera_page.QMediaDevices") as devices:
