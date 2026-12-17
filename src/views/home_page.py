@@ -1,6 +1,9 @@
 """Home screen."""
 from collections.abc import Callable
-from PyQt6.QtCore import Qt
+from pathlib import Path
+
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ui.button import Button
@@ -18,6 +21,9 @@ class HomePage(QWidget):
         patient_button.clicked.connect(lambda: navigate(Page.PATIENT))
         doctor_button = Button("for doctor")
         doctor_button.setObjectName("doctorButton")
+        icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "user-round-stethoscope.svg"
+        doctor_button.setIcon(QIcon(str(icon_path)))
+        doctor_button.setIconSize(QSize(24, 24))
         doctor_button.setMinimumSize(150, 64)
         doctor_button.clicked.connect(lambda: navigate(Page.DOCTOR))
         layout = QVBoxLayout(self)
