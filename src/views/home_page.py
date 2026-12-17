@@ -1,7 +1,9 @@
 """Home screen."""
 from collections.abc import Callable
+from pathlib import Path
 from PyQt6.QtCore import QTime, Qt
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtGui import QIcon
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.button import Button
 from ui.page_title import PageTitle
@@ -15,7 +17,19 @@ class HomePage(QWidget):
         self.state = state
         patient_button = Button("Try a routine")
         patient_button.setObjectName("primaryButton")
-        patient_button.setMinimumSize(240, 80)
+        patient_button.setMinimumSize(360, 80)
+        icons = QHBoxLayout(patient_button)
+        icons.setContentsMargins(20, 0, 20, 0)
+        icon_folder = Path(__file__).resolve().parent.parent / "assets" / "icons"
+        walking = QLabel()
+        walking.setPixmap(QIcon(str(icon_folder / "person-walking-white.svg")).pixmap(24, 24))
+        walking.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        icons.addWidget(walking)
+        icons.addStretch()
+        running = QLabel()
+        running.setPixmap(QIcon(str(icon_folder / "person-running.svg")).pixmap(24, 24))
+        running.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        icons.addWidget(running)
         patient_button.clicked.connect(lambda: navigate(Page.PATIENT))
         doctor_button = Button("for doctor", rounded=False)
         doctor_button.setObjectName("doctorButton")
