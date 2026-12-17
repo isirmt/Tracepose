@@ -34,12 +34,17 @@ class DoctorFlow(unittest.TestCase):
             doctor.register()
             name.name.setText("   ")
             button = next(b for b in name.findChildren(QPushButton) if b.text() == "Next")
+            self.assertEqual(name.objectName(), "styledPage")
+            self.assertEqual(button.objectName(), "primaryButton")
+            self.assertEqual(name.width() - button.geometry().right() - 1, 12)
+            self.assertEqual(name.height() - button.geometry().bottom() - 1, 12)
             self.assertFalse(button.isEnabled())
             name.name.setText("  Knee Raise  ")
             with patch("views.register_camera_page.QMediaDevices") as devices:
                 devices.defaultVideoInput.return_value.isNull.return_value = True
                 button.click()
             self.assertEqual(camera.title.text(), "Knee Raise")
+            self.assertEqual((camera.title.x(), camera.title.y(), camera.title.width()), (0, 0, camera.width()))
             self.assertFalse(camera.stop.isEnabled())
             self.assertFalse(state.routines)
             source = root / "input.mp4"
@@ -50,6 +55,7 @@ class DoctorFlow(unittest.TestCase):
                 recorder.actualLocation.return_value = QUrl.fromLocalFile(str(source))
                 recorder.recorderState.return_value = QMediaRecorder.RecorderState.StoppedState
                 camera.finish(Page.CLIPPING)
+            self.assertEqual((clip.title.x(), clip.title.y(), clip.title.width()), (0, 0, clip.width()))
             for _ in range(100):
                 if clip.next.isEnabled():
                     break
@@ -62,14 +68,23 @@ class DoctorFlow(unittest.TestCase):
             clip.end.setValue(1500)
             clip.next.click()
             self.assertTrue(clip.save.isEnabled())
-            with patch("views.clipping_page.export_clip", side_effect=OSError("test failure")):
+            def fail_export(*_):
+                self.assertTrue(clip.saving)
+                self.assertTrue(clip.save_progress.isVisible())
+                self.assertIn("Saving rep 1 of 1", clip.save_progress.log.toPlainText())
+                raise OSError("test failure")
+
+            with patch("views.clipping_page.export_clip", side_effect=fail_export):
                 clip.save.click()
             self.assertFalse(state.routines)
+            self.assertFalse(clip.saving)
+            self.assertTrue(clip.save_progress.isHidden())
+            self.assertIn("test failure", clip.message.text())
             self.assertTrue(clip.save.isEnabled())
             self.assertEqual(state.registration.recording, source)
             clip.save.click()
             for _ in range(200):
-                if clip.output is None:
+                if window.stack.currentWidget() is doctor:
                     break
                 QTest.qWait(50)
             self.assertIs(window.stack.currentWidget(), doctor, clip.message.text())

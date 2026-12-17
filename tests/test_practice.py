@@ -112,10 +112,10 @@ class PracticeTests(unittest.TestCase):
         self.assertFalse(self.page.feet_warning.isHidden())
         self.app.processEvents()
         self.assertEqual(self.page.camera_preview.geometry(), camera_before)
-        self.assertEqual(self.page.warning_animation.loopCount(), -1)
+        self.assertEqual(self.page.feet_warning.animation.loopCount(), -1)
         self.page.on_sample(1550, pose())
         self.assertTrue(self.page.feet_warning.isHidden())
-        self.assertIsNone(self.page.feet_missing_since)
+        self.assertIsNone(self.page.feet_warning.missing_since)
 
     def start(self):
         self.page.items.setCurrentRow(0)

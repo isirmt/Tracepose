@@ -259,10 +259,11 @@ class DoctorPage(QWidget):
 class RoutineNamePage(QWidget):
     def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
         super().__init__()
+        self.setObjectName("styledPage")
         self.state = state
         self.navigate = navigate
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 9, 9, 12)
+        layout.setContentsMargins(12, 9, 12, 12)
         layout.addStretch()
         layout.addWidget(QLabel("Enter Routine Name"), alignment=Qt.AlignmentFlag.AlignCenter)
         self.name = QLineEdit()
@@ -272,15 +273,19 @@ class RoutineNamePage(QWidget):
         self.hint = QLabel()
         layout.addWidget(self.hint, alignment=Qt.AlignmentFlag.AlignCenter)
         next_button = Button("Next")
+        next_button.setObjectName("primaryButton")
         next_button.setEnabled(False)
         self.name.textChanged.connect(lambda text: next_button.setEnabled(bool(text.strip())))
         self.name.returnPressed.connect(next_button.click)
         next_button.clicked.connect(self.confirm)
-        layout.addWidget(next_button, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addStretch()
         back = BackButton()
         back.clicked.connect(self.cancel)
-        layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
+        controls = QHBoxLayout()
+        controls.addWidget(back)
+        controls.addStretch()
+        controls.addWidget(next_button, alignment=Qt.AlignmentFlag.AlignBottom)
+        layout.addLayout(controls)
 
     def showEvent(self, event):
         super().showEvent(event)

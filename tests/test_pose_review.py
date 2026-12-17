@@ -71,7 +71,7 @@ class PoseReviewTest(unittest.TestCase):
             page.reps.append((500, 1500))
             page.submit()
             for _ in range(600):
-                if page.output is None:
+                if not page.saving:
                     break
                 QTest.qWait(50)
             self.assertIsNone(page.output, page.message.text())

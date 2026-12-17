@@ -2,16 +2,18 @@
 import shutil
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, Qt, QUrl
+from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, QTimer, Qt, QUrl
 from PyQt6.QtGui import QIcon
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtMultimediaWidgets import QVideoWidget
 from PyQt6.QtWidgets import (
     QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget,
 )
 
 from ui.button import BackButton, Button
 from ui.clip_timeline import ClipTimeline, FrameTask
+from ui.video_preview import VideoPreview
+from ui.save_progress import SaveProgress
+from ui.routine_banner import RoutineBanner
 
 from core.clip import export_clip
 from core.motion_profile import extract_motion_profile
@@ -57,21 +59,27 @@ class ClippingPage(QWidget):
         self.clips, self.folder = [], None
         self.frame_generation = 0
         self.frame_tasks = {}
+        self.saving = False
         self.player = QMediaPlayer(self)
-        video = QVideoWidget()
-        self.player.setVideoOutput(video)
+        self.video = VideoPreview()
+        self.rep_badge = QLabel("Rep #1", self.video)
+        self.rep_badge.setObjectName("repBadge")
+        self.rep_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.rep_badge.move(12, 12)
+        self.rep_badge.raise_()
+        self.player.setVideoSink(self.video.sink)
         self.player.durationChanged.connect(self.loaded)
         self.player.positionChanged.connect(self.check_end)
         self.player.errorOccurred.connect(self.media_error)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.title = RoutineBanner()
+        outer.addWidget(self.title)
+        layout = QVBoxLayout()
         layout.setContentsMargins(12, 9, 9, 12)
-        self.title = QLabel()
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
-        layout.addWidget(self.title)
-        layout.addWidget(video, 1)
-        self.times = QLabel()
-        layout.addWidget(self.times)
+        outer.addLayout(layout, 1)
+        layout.addWidget(self.video, 1)
         self.start = QSlider(Qt.Orientation.Horizontal, self)
         self.end = QSlider(Qt.Orientation.Horizontal, self)
         for slider in (self.start, self.end):
@@ -84,6 +92,7 @@ class ClippingPage(QWidget):
         layout.addWidget(self.timeline)
         self.message = QLabel()
         self.message.setWordWrap(True)
+        self.message.hide()
         layout.addWidget(self.message)
         buttons = QHBoxLayout()
         self.back = BackButton("Retake")
@@ -91,6 +100,14 @@ class ClippingPage(QWidget):
         self.preview = Button("Play selection")
         self.preview.set_icon("play")
         self.preview.clicked.connect(self.play)
+        self.undo = Button()
+        self.undo.setObjectName("undoRepButton")
+        self.undo.set_icon("undo-2")
+        self.undo.setFixedSize(44, 44)
+        self.undo.setAccessibleName("Undo the last marked repetition")
+        self.undo.setToolTip("Undo the last marked repetition")
+        self.undo.setEnabled(False)
+        self.undo.clicked.connect(self.undo_rep)
         self.next = Button("Mark as Rep")
         self.next.setObjectName("markRepButton")
         self.next.clicked.connect(self.next_rep)
@@ -106,17 +123,26 @@ class ClippingPage(QWidget):
         buttons.addWidget(self.back)
         buttons.addWidget(self.preview)
         buttons.addStretch()
+        buttons.addWidget(self.undo)
         buttons.addWidget(self.next)
         buttons.addWidget(self.save)
         layout.addLayout(buttons)
+        self.save_progress = SaveProgress(self)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "save_progress"):
+            self.save_progress.setGeometry(self.rect())
 
     def showEvent(self, event):
         super().showEvent(event)
         draft = self.state.registration
         self.title.setText(draft.name)
         self.back.setText("Back" if draft.from_file else "Retake")
-        self.times.clear()
+        self.video.set_times(0, 0)
         self.reps, self.saved = [], 0
+        self.rep_badge.setText("Rep #1")
+        self.rep_badge.adjustSize()
         self.clips, self.folder = [], None  # exported repetitions, kept for averaging
         self.frame_generation += 1
         self.timeline.frames = []
@@ -126,7 +152,8 @@ class ClippingPage(QWidget):
         self.frame_tasks[self.frame_generation] = task
         task.signals.ready.connect(self.frames_ready)
         QThreadPool.globalInstance().start(task)
-        self.message.setText("Loading recording…")
+        self.message.clear()
+        self.message.hide()
         self.controls(False)
         self.player.setSource(QUrl.fromLocalFile(str(draft.recording)))
         self.player.pause()
@@ -136,11 +163,13 @@ class ClippingPage(QWidget):
             widget.setEnabled(enabled)
         self.timeline.setEnabled(enabled)
         self.save.setEnabled(enabled and bool(self.reps))
+        self.undo.setEnabled(enabled and bool(self.reps))
         self.back.setEnabled(self.output is None)
         self.update_mark_appearance()
 
     def media_error(self, error, message):
         self.message.setText(f"Cannot preview recording: {message}")
+        self.message.show()
         self.controls(False)
 
     def loaded(self, duration):
@@ -153,6 +182,7 @@ class ClippingPage(QWidget):
             slider.blockSignals(False)
         self.timeline.set_duration(duration)
         self.message.clear()
+        self.message.hide()
         self.controls(True)
         self.adjust()
 
@@ -166,9 +196,11 @@ class ClippingPage(QWidget):
         self.next.setEnabled(valid)
         self.update_mark_appearance()
         self.preview.setEnabled(valid)
-        self.times.setText(f"Start {draft.start_ms / 1000:.3f} s    End {draft.end_ms / 1000:.3f} s"
-                           f"    Marking rep {len(self.reps) + 1}")
+        self.video.set_times(draft.start_ms, draft.end_ms)
+        self.rep_badge.setText(f"Rep #{len(self.reps) + 1}")
+        self.rep_badge.adjustSize()
         self.message.setText("" if valid else "End must be after start.")
+        self.message.setVisible(not valid)
         self.player.setPosition(draft.end_ms if self.sender() is self.end else draft.start_ms)
 
     def next_rep(self):
@@ -180,8 +212,31 @@ class ClippingPage(QWidget):
         self.next.setEnabled(False)
         self.update_mark_appearance()
         self.save.setEnabled(True)
-        self.message.setText(f"{len(self.reps)} rep(s) clipped. Adjust the range to clip another, "
-                             "or click Finish.")
+        self.undo.setEnabled(True)
+        self.message.clear()
+        self.message.hide()
+
+    def undo_rep(self):
+        if not self.reps or self.saving:
+            return
+        if self.saved == len(self.reps):
+            clip = self.clips[-1]
+            try:
+                clip.with_suffix(".template").unlink(missing_ok=True)
+                clip.unlink(missing_ok=True)
+            except OSError as error:
+                self.message.setText(f"Could not undo rep: {error}")
+                self.message.show()
+                return
+            self.clips.pop()
+            self.saved -= 1
+        start, end = self.reps.pop()
+        for slider, value in ((self.start, start), (self.end, end)):
+            slider.blockSignals(True)
+            slider.setValue(value)
+            slider.blockSignals(False)
+        self.undo.setEnabled(bool(self.reps))
+        self.adjust()
 
     def play(self):
         self.player.setPosition(self.start.value())
@@ -218,6 +273,7 @@ class ClippingPage(QWidget):
             self.folder, self.clips, self.reps, self.saved = None, [], [], 0
         self.player.stop()
         self.player.setSource(QUrl())
+        self.video.clear()
         super().hideEvent(event)
 
     def update_mark_appearance(self):
@@ -231,14 +287,19 @@ class ClippingPage(QWidget):
         self.next.update()
 
     def submit(self):
-        if not self.reps:
+        if not self.reps or self.saving:
             return
+        self.saving = True
+        self.message.clear()
+        self.message.hide()
+        self.save_progress.begin(len(self.reps))
         self.export_next()
 
     def export_next(self):
         self.player.pause()
         if self.saved == len(self.reps):
-            self.combine()
+            self.save_progress.step(self.saved * 2, "Combining repetitions and saving the routine…")
+            QTimer.singleShot(0, self.combine)
             return
         draft = self.state.registration
         draft.start_ms, draft.end_ms = self.reps[self.saved]
@@ -249,7 +310,7 @@ class ClippingPage(QWidget):
             self.folder.mkdir(parents=True, exist_ok=True)
             self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
-            self.message.setText(f"Saving rep {self.saved + 1} of {len(self.reps)}…")
+            self.save_progress.step(self.saved * 2, f"Saving rep {self.saved + 1} of {len(self.reps)}…")
             export_clip(self.process, self.state.registration, self.output)
         except (OSError, RuntimeError) as error:
             self.fail(str(error))
@@ -262,7 +323,7 @@ class ClippingPage(QWidget):
         if code or status != QProcess.ExitStatus.NormalExit:
             self.fail(bytes(self.process.readAllStandardError()).decode(errors="replace") or "Export failed")
             return
-        self.message.setText("Extracting 3D skeleton from selection...")
+        self.save_progress.step(self.saved * 2 + 1, f"Analyzing rep {self.saved + 1} of {len(self.reps)}…")
         self.worker = TemplateWorker(self.output, self)
         self.worker.finished.connect(self.publish)
         self.worker.start()
@@ -280,10 +341,7 @@ class ClippingPage(QWidget):
         self.clips.append(self.output)
         self.output = None
         self.saved += 1
-        if self.saved < len(self.reps):
-            self.export_next()
-        else:
-            self.combine()
+        self.export_next()
 
     def combine(self):
         """Publish one routine: the averaged motion and the closest repetition's video."""
@@ -310,6 +368,9 @@ class ClippingPage(QWidget):
             except Exception:
                 logging.exception("Could not save the CSV report. The routine is saved.")
         self.output = None
+        self.save_progress.progress.setValue(self.save_progress.progress.maximum())
+        self.save_progress.hide()
+        self.saving = False
         self.navigate(Page.DOCTOR)
 
     def fail(self, message):
@@ -319,5 +380,8 @@ class ClippingPage(QWidget):
             except OSError as error:
                 message += f" {error}"
         self.output = None
+        self.saving = False
+        self.save_progress.hide()
         self.controls(True)
         self.message.setText(f"Save failed: {message}")
+        self.message.show()

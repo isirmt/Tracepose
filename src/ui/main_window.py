@@ -44,7 +44,7 @@ class MainWindow(QMainWindow):
             self.pages[Page.REGISTER_CAMERA].clear_recording()
 
     def closeEvent(self, event):
-        if self.pages[Page.CLIPPING].output:
+        if self.pages[Page.CLIPPING].output or self.pages[Page.CLIPPING].saving:
             event.ignore()
             return
         super().closeEvent(event)

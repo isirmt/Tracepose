@@ -21,6 +21,83 @@ QLabel#registerRoutineHeading {
     font-weight: bold;
 }
 
+QLabel#routineBanner {
+    background-color: #1f5966;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    padding: 6px 16px;
+}
+
+QLabel#repBadge {
+    background-color: #1f5966;
+    color: white;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QWidget#recordingBadge {
+    background-color: #b91c1c;
+    border-radius: 8px;
+}
+
+QLabel#recordingBadgeText {
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QLabel#videoStartTime, QLabel#videoEndTime {
+    background-color: #555;
+    color: white;
+    border-radius: 0;
+    padding: 4px 8px;
+}
+
+QLabel#videoStartTime {
+    border-bottom-left-radius: 14px;
+}
+
+QLabel#videoEndTime {
+    border-bottom-right-radius: 14px;
+}
+
+QFrame#saveProgressPanel {
+    background-color: white;
+    border-top-left-radius: 18px;
+    border-top-right-radius: 18px;
+}
+
+QLabel#saveProgressTitle {
+    color: #273849;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+QPlainTextEdit#saveProgressLog {
+    background-color: #f6f7f9;
+    color: #273849;
+    border: none;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+QFrame#saveProgressPanel QProgressBar {
+    background-color: #e2e8eb;
+    color: #273849;
+    border: none;
+    border-radius: 6px;
+    min-height: 18px;
+    text-align: center;
+}
+
+QFrame#saveProgressPanel QProgressBar::chunk {
+    background-color: #1f8070;
+    border-radius: 6px;
+}
+
 QWidget#feetWarning {
     background-color: #fef3c7;
     border-radius: 8px;
@@ -55,6 +132,10 @@ QPushButton:hover {
 
 QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
+}
+
+QPushButton#undoRepButton {
+    padding: 0;
 }
 
 QPushButton#backButton {
