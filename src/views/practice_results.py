@@ -1,15 +1,17 @@
 """End-of-session summary with separate counts for unavailable measurements."""
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QAbstractItemView, QHeaderView, QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ui.button import Button
+from ui.repetition_progress import PROGRESS_COLORS
 from ui.score_chart import ScoreChart
 
-from core.practice import encouragement, rep_encouragement, summarize
+from core.practice import encouragement, summarize
 
 
 class PracticeResults(QWidget):
@@ -28,10 +30,10 @@ class PracticeResults(QWidget):
         layout.addWidget(self.summary)
         self.chart = ScoreChart()
         layout.addWidget(self.chart, 1)
-        self.table = QTableWidget(0, 6)
+        self.table = QTableWidget(0, 5)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
-        self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Feedback", "Details"])
+        self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Details"])
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
@@ -71,16 +73,27 @@ class PracticeResults(QWidget):
             + ("" if history.available else "\nHistory unavailable or incomplete. Scores may not be saved.")
         )
         self.table.setRowCount(len(results))
+        metrics = self.table.fontMetrics()
         for row, result in enumerate(results):
             distance = "—" if result.distance is None else f"{result.distance:.4f}"
-            label = "Not evaluated"
-            if result.distance is not None:
-                label = "Matched" if result.matched(threshold) else "Above limit"
+            if result.distance is None:
+                label, key = "Not evaluated", "not_evaluated"
+            elif result.matched(threshold):
+                label, key = "Matched", "matched"
+            else:
+                label, key = "Above limit", "above_limit"
             score = result.score(threshold)
             points = "—" if score is None else f"{score}/100"
-            values = (str(row + 1), distance, label, points, rep_encouragement(score), result.reason)
+            values = (str(row + 1), distance, label, points, result.reason)
             for col, value in enumerate(values):
-                self.table.setItem(row, col, QTableWidgetItem(value))
+                item = QTableWidgetItem(value)
+                if col in (2, 3):
+                    item.setSizeHint(QSize(metrics.horizontalAdvance(value) + 28, metrics.height() + 8))
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if col == 2:
+                    item.setBackground(QColor(PROGRESS_COLORS[key]))
+                    item.setForeground(QColor("black" if key == "not_evaluated" else "white"))
+                self.table.setItem(row, col, item)
         self.table.scrollToTop()
         self.note.setText(
             "A lower distance means a closer match to the demo. "
