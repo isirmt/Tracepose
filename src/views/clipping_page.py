@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 
 from ui.button import BackButton, Button
 from ui.clip_timeline import ClipTimeline, FrameTask
+from ui.feet_timeline import VisibilityTask
 from ui.video_preview import VideoPreview
 from ui.save_progress import SaveProgress
 from ui.routine_banner import RoutineBanner
@@ -65,6 +66,8 @@ class ClippingPage(QWidget):
         self.clips, self.folder = [], None
         self.frame_generation = 0
         self.frame_tasks = {}
+        self.visibility_generation = 0
+        self.visibility_tasks = {}
         self.saving = False
         self.player = QMediaPlayer(self)
         self.video = VideoPreview()
@@ -73,9 +76,30 @@ class ClippingPage(QWidget):
         self.rep_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.rep_badge.move(12, 12)
         self.rep_badge.raise_()
+        self.feet_badge = QWidget(self.video)
+        self.feet_badge.setObjectName("missingFeetBadge")
+        self.feet_badge.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.feet_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.feet_badge.setFixedHeight(36)
+        badge_layout = QHBoxLayout(self.feet_badge)
+        badge_layout.setContentsMargins(12, 4, 12, 4)
+        badge_layout.setSpacing(6)
+        feet_icon = QLabel()
+        icon_path = Path(__file__).resolve().parent.parent / "assets" / "icons" / "user-exclamation-point.svg"
+        feet_icon.setPixmap(QIcon(str(icon_path)).pixmap(20, 20))
+        badge_layout.addWidget(feet_icon)
+        badge_text = QLabel("Feet not found")
+        badge_text.setObjectName("missingFeetBadgeText")
+        badge_layout.addWidget(badge_text)
+        overlay = QVBoxLayout(self.video)
+        overlay.setContentsMargins(12, 12, 12, 12)
+        overlay.addWidget(self.feet_badge, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
+        overlay.addStretch()
+        self.feet_badge.hide()
         self.player.setVideoSink(self.video.sink)
         self.player.durationChanged.connect(self.loaded)
         self.player.positionChanged.connect(self.check_end)
+        self.player.positionChanged.connect(self.update_feet_badge)
         self.player.errorOccurred.connect(self.media_error)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -92,6 +116,7 @@ class ClippingPage(QWidget):
             slider.hide()
             slider.valueChanged.connect(self.adjust)
         self.timeline = ClipTimeline()
+        self.timeline.setToolTip("Drag the handles to select a range. Yellow marks frames where a foot was not detected.")
         self.timeline.rangeChanged.connect(self.set_timeline_range)
         self.timeline.seekRequested.connect(self.seek_timeline)
         self.player.positionChanged.connect(self.timeline.set_position)
@@ -153,12 +178,22 @@ class ClippingPage(QWidget):
         self.clips, self.folder = [], None  # exported repetitions, kept for averaging
         self.frame_generation += 1
         self.timeline.frames = []
+        self.timeline.set_missing_feet([])
+        self.feet_badge.hide()
         self.timeline.set_duration(0)
         self.timeline.set_range(0, 0)
         task = FrameTask(self.frame_generation, draft.recording)
         self.frame_tasks[self.frame_generation] = task
         task.signals.ready.connect(self.frames_ready)
         QThreadPool.globalInstance().start(task)
+        self.visibility_generation += 1
+        visibility = VisibilityTask(self.visibility_generation, draft.recording)
+        self.visibility_tasks[self.visibility_generation] = visibility
+        visibility.signals.updated.connect(self.visibility_updated)
+        visibility.signals.finished.connect(self.visibility_finished)
+        self.timeline.setAccessibleDescription("Foot visibility is being analyzed.")
+        self.timeline.setToolTip("Analyzing foot visibility. Yellow marks frames where a foot was not detected.")
+        QThreadPool.globalInstance().start(visibility)
         self.message.clear()
         self.message.hide()
         self.controls(False)
@@ -263,6 +298,23 @@ class ClippingPage(QWidget):
             self.timeline.frames = images
             self.timeline.update()
 
+    def visibility_updated(self, generation, intervals):
+        if generation == self.visibility_generation:
+            self.timeline.set_missing_feet(intervals)
+            self.update_feet_badge(self.player.position())
+
+    def update_feet_badge(self, position):
+        self.feet_badge.setVisible(any(start <= position < end
+                                      for start, end in self.timeline.missing_feet))
+
+    def visibility_finished(self, generation, completed):
+        self.visibility_tasks.pop(generation, None)
+        if generation == self.visibility_generation:
+            message = ("Yellow marks frames where one or both feet were not detected." if completed
+                       else "Foot visibility analysis could not be completed.")
+            self.timeline.setAccessibleDescription(message)
+            self.timeline.setToolTip(message)
+
     def check_end(self, position):
         if position >= self.end.value() and self.player.isPlaying():
             self.player.pause()
@@ -274,6 +326,11 @@ class ClippingPage(QWidget):
 
     def hideEvent(self, event):
         self.frame_generation += 1
+        self.visibility_generation += 1
+        for task in self.visibility_tasks.values():
+            task.cancel()
+        for task in self.visibility_tasks.values():
+            task.done.wait(5)
         # Leaving without a published routine (Back/Retake): remove its rep clips.
         if self.folder and self.output is None and not self.final.with_suffix(".json").exists():
             shutil.rmtree(self.folder, ignore_errors=True)
