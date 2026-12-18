@@ -9,6 +9,7 @@ from threading import Event
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -171,6 +172,18 @@ class PracticeTests(unittest.TestCase):
         review = self.page.review
         review.display(routine, clips.clips)
         self.wait_for(lambda: review.demo.player.duration() == 8000 and review.demo.player.position() > 0)
+        timeline = review.slider
+        timeline.resize(420, 88)
+        point = QPoint(round(timeline._x(1000)), timeline.height() // 2)
+        QTest.mousePress(timeline, Qt.MouseButton.LeftButton, pos=point)
+        self.assertFalse(review.timer.isActive())
+        self.assertFalse(review.demo.player.isPlaying())
+        self.assertAlmostEqual(review.demo.player.position(), timeline.value(), delta=100)
+        self.assertEqual(review.patient.image.pixelColor(0, 0).red(), 80)
+        QTest.qWait(80)
+        self.assertAlmostEqual(review.demo.player.position(), timeline.value(), delta=100)
+        QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, pos=point)
+        self.assertTrue(review.timer.isActive())
         review.play.click()
         self.assertEqual(review.slider.maximum(), 8000)
         for ms, intensity in [(999, 10), (1000, 80), (2000, 150), (7000, 150)]:
