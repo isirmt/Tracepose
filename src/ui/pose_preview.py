@@ -11,10 +11,11 @@ from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtMultimedia import QVideoSink
 from PyQt6.QtWidgets import (
     QCheckBox, QDialog, QHBoxLayout, QLabel, QSizePolicy,
-    QSlider, QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget,
 )
 
 from ui.button import Button
+from ui.clip_timeline import SeekTimeline
 from ui.rounded_preview import RoundedPreview
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
@@ -218,7 +219,8 @@ class ReviewDialog(QDialog):
         self.play = Button("Play")
         self.play.set_icon("play")
         self.play.clicked.connect(self.toggle)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider = SeekTimeline()
+        self.slider.set_source(path)
         self.slider.setRange(0, max(0, int(self.video.get(cv2.CAP_PROP_FRAME_COUNT))-1))
         self.slider.valueChanged.connect(self.show_frame)
         self.overlay = QCheckBox("Skeleton")
@@ -227,10 +229,11 @@ class ReviewDialog(QDialog):
         controls = QHBoxLayout()
         close = Button("Close")
         close.clicked.connect(self.reject)
-        for widget in (self.play, self.slider, self.overlay, close):
+        for widget in (self.play, self.overlay, close):
             controls.addWidget(widget)
         layout = QVBoxLayout(self)
         layout.addWidget(self.view, 1)
+        layout.addWidget(self.slider)
         profile_row = QHBoxLayout()
         self.profile_label = QLabel("Analyzing motion…")
         self.profile_label.setTextFormat(Qt.TextFormat.PlainText)

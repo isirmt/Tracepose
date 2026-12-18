@@ -1,120 +1,156 @@
-"""End-of-session summary with separate counts for unavailable measurements."""
+"""A visual summary of a practice session."""
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QHBoxLayout, QLabel, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
-)
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QIcon, QImage
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
+from core.practice import encouragement
 from ui.button import Button
-from ui.repetition_progress import PROGRESS_COLORS
+from ui.routine_thumbnails import square_thumbnail
+from ui.result_details import ResultDetails
+from ui.score_badge import ScoreBadge
 from ui.score_chart import ScoreChart
-
-from core.practice import encouragement, summarize
 
 
 class PracticeResults(QWidget):
+    reviewRequested = pyqtSignal(int)
+
     def __init__(self):
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setSpacing(14)
-        self.title = QLabel()
-        self.title.setObjectName("heading")
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setWordWrap(True)
-        layout.addWidget(self.title)
-        self.summary = QLabel()
-        self.summary.setObjectName("practiceSummary")
-        self.summary.setWordWrap(True)
-        layout.addWidget(self.summary)
+        layout.setSpacing(12)
+
+        summary = QHBoxLayout()
+        self.score = ScoreBadge(size=142)
+        summary.addWidget(self.score)
+        self.comment = QLabel()
+        self.comment.setObjectName("resultComment")
+        self.comment.setWordWrap(True)
+        summary.addWidget(self.comment, 1)
+        self.detail = Button("Detail")
+        self.detail.set_icon("receipt-text")
+        summary.addWidget(self.detail, alignment=Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(summary)
+        self.history_warning = QLabel("Could not save this session's results.")
+        self.history_warning.setWordWrap(True)
+        self.history_warning.hide()
+        layout.addWidget(self.history_warning)
+
         self.chart = ScoreChart()
         layout.addWidget(self.chart, 1)
-        self.table = QTableWidget(0, 5)
-        self.table.setAlternatingRowColors(True)
-        self.table.setShowGrid(False)
-        self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Details"])
-        self.table.verticalHeader().hide()
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        layout.addWidget(self.table, 1)
-        self.note = QLabel()
-        self.note.setWordWrap(True)
-        layout.addWidget(self.note)
+
+        self.review_section = QWidget()
+        self.review_section.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        review_layout = QVBoxLayout(self.review_section)
+        review_layout.setContentsMargins(0, 0, 0, 0)
+        self.review_heading = QLabel("Check above-limit reps")
+        self.review_heading.setObjectName("resultReviewHeading")
+        review_layout.addWidget(self.review_heading)
+        self.review_items = QHBoxLayout()
+        self.review_items.setSpacing(10)
+        self.review_tiles = []
+        self.more = None
+        review_layout.addLayout(self.review_items)
+        layout.addWidget(self.review_section)
+
         buttons = QHBoxLayout()
         self.choose = Button("Choose another")
-        self.review = Button("Review above limit")
-        self.review.hide()
-        self.review.setStyleSheet(
-            "QPushButton { background-color: #b45309; border: none; color: white; }"
-            "QPushButton:hover { background-color: #92400e; }"
-        )
+        self.choose.setObjectName("primaryButton")
+        self.choose.set_icon("arrow-left")
+        self.home = Button()
+        self.home.setObjectName("homeButton")
+        self.home.setFixedSize(44, 44)
+        self.home.set_icon("house")
+        self.home.setAccessibleName("Back to home")
+        self.home.setToolTip("Back to home")
         self.retry = Button("Try again")
-        self.retry.setObjectName("primaryButton")
+        self.retry.set_icon("rotate-ccw")
         buttons.addWidget(self.choose)
-        buttons.addStretch()
-        buttons.addWidget(self.review)
+        buttons.addWidget(self.home)
         buttons.addStretch()
         buttons.addWidget(self.retry)
         layout.addLayout(buttons)
+        self.details = ResultDetails(self)
+        self.detail.clicked.connect(self.details.open_sheet)
 
-    def display(self, routine, results, target_reps, history):
-        threshold = routine.dtw_threshold
-        summary = summarize(results, threshold)
-        self.review.setVisible(summary.missed > 0)
-        status = "Target reached" if len(results) == target_reps else "Ended early"
-        self.title.setText(f"{status}  ·  {routine.name}")
-        rate = "—" if summary.rate is None else f"{summary.rate:.0%}"
-        best = "—" if history.best is None else f"{history.best:.2f}/100"
-        average = "?" if history.average is None else f"{history.average:.2f}/100"
-        comment = encouragement(history.average, history.previous_best)
-        if history.average is not None and history.start:
-            delta = history.average - history.scores[history.start - 1]
-            average += f" ({delta:+.2f} vs last)"
+    def display(self, routine, results, target_reps, history, clips=None):
+        self.details.hide()
+        self.details.set_results(results, routine.dtw_threshold, routine=routine,
+                                 target_reps=target_reps,
+                                 recorded_at=getattr(history, "session_recorded_at", None))
+        self.score.set_score(history.average)
+        self.score.set_results(results, routine.dtw_threshold)
+        self.score.setAccessibleName(
+            "Session score unavailable" if history.average is None
+            else f"Session score: {history.average:g} out of 100"
+        )
+        self.comment.setText(encouragement(history.average, history.previous_best))
+        self.history_warning.setVisible(not getattr(history, "available", True))
         self.chart.display(history)
-        self.summary.setText(
-            f"Completed  {len(results)} / {target_reps}     Match rate  {rate}\n"
-            f"Matched  {summary.matched}     Above limit  {summary.missed}     "
-            f"Not evaluated  {summary.unavailable}"
-            f"\nSession average  {average}     Best average  {best}     {comment}"
-            + ("" if history.available else "\nHistory unavailable or incomplete. Scores may not be saved.")
-        )
-        self.table.setRowCount(len(results))
-        metrics = self.table.fontMetrics()
-        has_details = any(result.reason.strip() for result in results)
-        header = self.table.horizontalHeader()
-        header.setStretchLastSection(False)
-        self.table.setColumnHidden(4, not has_details)
-        if has_details:
-            header.setMinimumSectionSize(-1)
-            header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-            header.setStretchLastSection(True)
-        else:
-            header.setMinimumSectionSize(metrics.horizontalAdvance("Not evaluated") + 28)
-            header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        for row, result in enumerate(results):
-            distance = "—" if result.distance is None else f"{result.distance:.4f}"
-            if result.distance is None:
-                label, key = "Not evaluated", "not_evaluated"
-            elif result.matched(threshold):
-                label, key = "Matched", "matched"
+        self._show_reps(results, routine.dtw_threshold, clips or {})
+
+    def _show_reps(self, results, threshold, clips):
+        while self.review_items.count():
+            item = self.review_items.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self.review_tiles = []
+        self.more = None
+        missed = [number for number, result in enumerate(results, 1)
+                  if result.distance is not None and not result.matched(threshold)]
+        self.review_section.setVisible(bool(missed))
+        for number in missed:
+            tile = QWidget()
+            tile.setFixedWidth(80)
+            tile_layout = QVBoxLayout(tile)
+            tile_layout.setContentsMargins(0, 0, 0, 0)
+            tile_layout.setSpacing(4)
+            button = Button(rounded=False)
+            button.setObjectName("reviewRepThumbnail")
+            button.setFixedSize(80, 80)
+            button.setAccessibleName(f"Review rep {number}")
+            button.setToolTip(f"Review rep {number}")
+            frames = clips.get(number) or []
+            image = QImage.fromData(frames[len(frames) // 2][1]) if frames else QImage()
+            if not image.isNull():
+                button.setIcon(QIcon(square_thumbnail(image, 72)))
+                button.setIconSize(QSize(72, 72))
             else:
-                label, key = "Above limit", "above_limit"
-            score = result.score(threshold)
-            points = "—" if score is None else f"{score}/100"
-            values = (str(row + 1), distance, label, points, result.reason)
-            for col, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                if col in (2, 3):
-                    item.setSizeHint(QSize(metrics.horizontalAdvance(value) + 28, metrics.height() + 8))
-                if col < 4:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if col == 2:
-                    item.setBackground(QColor(PROGRESS_COLORS[key]))
-                    item.setForeground(QColor("black" if key == "not_evaluated" else "white"))
-                self.table.setItem(row, col, item)
-        self.table.scrollToTop()
-        self.note.setText(
-            "A lower distance means a closer match to the demo. "
-            "The rate excludes unevaluated reps. This is an experimental motion comparison."
-        )
+                button.setText("—")
+            button.clicked.connect(lambda checked=False, n=number: self.reviewRequested.emit(n))
+            tile_layout.addWidget(button)
+            label = QLabel(f"Rep #{number}")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            tile_layout.addWidget(label)
+            tile.hide()
+            self.review_items.addWidget(tile)
+            self.review_tiles.append(tile)
+        if missed:
+            self.more = Button("Show more")
+            self.more.clicked.connect(lambda: self.reviewRequested.emit(-1))
+            self.more.hide()
+            self.review_items.addWidget(self.more, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.review_items.addStretch()
+        self._update_review_visibility()
+        QTimer.singleShot(0, self._update_review_visibility)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "details"):
+            self.details.setGeometry(self.rect())
+        QTimer.singleShot(0, self._update_review_visibility)
+
+    def _update_review_visibility(self):
+        if not self.review_tiles or self.more is None:
+            return
+        width = self.review_section.width()
+        spacing = self.review_items.spacing()
+        count = len(self.review_tiles)
+        if count * 80 + max(0, count - 1) * spacing <= width:
+            visible = count
+        else:
+            available = max(0, width - self.more.sizeHint().width())
+            visible = min(count, available // (80 + spacing))
+        for index, tile in enumerate(self.review_tiles):
+            tile.setVisible(index < visible)
+        self.more.setVisible(visible < count)

@@ -5,15 +5,15 @@ from PyQt6.QtCore import QSize, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QGridLayout, QHBoxLayout, QLabel, QListWidgetItem,
-    QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
+    QSpinBox, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
 from ui.button import BackButton, Button
 from ui.clickable_list import ClickableList
+from ui.line_chart import LineChart
 from ui.page_title import PageTitle
 
 from core.motion_tracker import MotionTracker
-from core.practice import rep_encouragement
 from core.score_history import ScoreHistory
 from core.routine_validation import routine_problem
 from core.squat import SquatDetector, SquatTracker
@@ -24,10 +24,18 @@ from ui.practice_worker import PracticeWorker
 from ui.repetition_progress import PROGRESS_COLORS, RepetitionProgress
 from ui.routine_demo import RoutineDemo
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
+from ui.score_badge import ScoreBadge
 from ui.routes import Page
 from views.practice_results import PracticeResults
 from views.practice_review import PracticeReview, ReviewClips
 from views.reps_page import rep_clips
+
+
+class RoutineItemDelegate(QStyledItemDelegate):
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        option.text = ""
+        option.icon = QIcon()
 
 
 class PatientPage(QWidget):
@@ -53,9 +61,10 @@ class PatientPage(QWidget):
         self.stack.addWidget(self.practice)
         self.stack.addWidget(self.results)
         self.stack.addWidget(self.review)
-        self.results.review.clicked.connect(self.open_review)
+        self.results.reviewRequested.connect(self.open_review)
         self.review.back.clicked.connect(self.close_review)
         self.results.choose.clicked.connect(self.clear_selection)
+        self.results.home.clicked.connect(lambda: navigate(Page.HOME))
         self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
         layout = QVBoxLayout(self)
@@ -68,6 +77,7 @@ class PatientPage(QWidget):
         self.items.setObjectName("patientRoutineList")
         self.items.setAccessibleName("Registered routines")
         self.items.setIconSize(QSize(72, 72))
+        self.items.setItemDelegate(RoutineItemDelegate(self.items))
         self.items.itemSelectionChanged.connect(self.select_routine)
         selection_layout.addWidget(self.items, 1)
         selection_back = BackButton()
@@ -127,11 +137,6 @@ class PatientPage(QWidget):
         right.addLayout(legend)
         videos.addLayout(right, 3)
         body.addLayout(videos, 1)
-        self.feedback = QLabel()
-        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
-        self.feedback.setWordWrap(True)
-        body.addWidget(self.feedback)
-        self.feedback.hide()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
@@ -166,6 +171,41 @@ class PatientPage(QWidget):
             item = QListWidgetItem(routine.name, self.items)
             item.setData(Qt.ItemDataRole.UserRole, routine.routine_id)
             item.setSizeHint(QSize(0, 88))
+            row = QWidget()
+            row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(8, 8, 12, 8)
+            row_layout.setSpacing(10)
+            row.thumbnail = QLabel()
+            row.thumbnail.setFixedSize(72, 72)
+            row_layout.addWidget(row.thumbnail)
+            name = QLabel(routine.name)
+            name.setTextFormat(Qt.TextFormat.PlainText)
+            name.setWordWrap(True)
+            row_layout.addWidget(name, 1)
+            row.chart = LineChart(background=None, empty_text="", show_x_labels=False,
+                                  show_y_labels=False, show_grid=False,
+                                  compact=True, window=12, show_multiple_points=False,
+                                  show_last_point=True)
+            row.chart.setFixedSize(140, 54)
+            policy = row.chart.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            row.chart.setSizePolicy(policy)
+            row_layout.addWidget(row.chart)
+            row.score_label = QLabel("Last\nscore")
+            row.score_label.setObjectName("lastScoreLabel")
+            row.score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            policy = row.score_label.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            row.score_label.setSizePolicy(policy)
+            row_layout.addWidget(row.score_label)
+            row.score_badge = ScoreBadge()
+            policy = row.score_badge.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            row.score_badge.setSizePolicy(policy)
+            row_layout.addWidget(row.score_badge)
+            self.items.setItemWidget(item, row)
+            self.update_routine_chart(item)
             thumbnails.append((routine, clips))
         self.items.blockSignals(False)
         self.clear_selection()
@@ -182,8 +222,21 @@ class PatientPage(QWidget):
         for index in range(self.items.count()):
             item = self.items.item(index)
             if item.data(Qt.ItemDataRole.UserRole) == routine_id:
-                item.setIcon(QIcon(square_thumbnail(image)))
+                thumbnail = square_thumbnail(image)
+                self.items.itemWidget(item).thumbnail.setPixmap(thumbnail)
                 break
+
+    def update_routine_chart(self, item, scores=None):
+        if scores is None:
+            scores = (ScoreHistory(self.state.directory, item.data(Qt.ItemDataRole.UserRole)).scores
+                      if (self.state.directory / "scores.sqlite3").is_file() else [])
+        row = self.items.itemWidget(item)
+        chart = row.chart
+        chart.set_values(scores[-chart.window:])
+        chart.setVisible(bool(scores))
+        row.score_badge.set_score(scores[-1] if scores else None)
+        row.score_badge.setVisible(bool(scores))
+        row.score_label.setVisible(bool(scores))
 
     def thumbnail_finished(self, generation):
         self.thumbnail_tasks.pop(generation, None)
@@ -225,8 +278,6 @@ class PatientPage(QWidget):
         self.phase = "idle"
         self.ready = False
         self.items.setEnabled(True)
-        self.feedback.clear()
-        self.feedback.hide()
         self.hint.setText("Keep your whole body in view. A 45° camera angle works best.")
         self.end.hide()
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
@@ -327,7 +378,6 @@ class PatientPage(QWidget):
         self.recordings.complete(self.completed, rep)
         self.update_count()
         if self.routine:
-            self.feedback.setText(f"Comparing rep {self.completed}…")
             self.worker.submit(self.completed, sequence)
             if self.completed == self.target.value():
                 self.finish()
@@ -340,11 +390,6 @@ class PatientPage(QWidget):
         threshold = self.routine.dtw_threshold
         if result.distance is None or result.matched(threshold):
             self.recordings.clips.pop(number, None)
-        latest = max(self.assessments)
-        score = self.assessments[latest].score(threshold)
-        label = "Not evaluated" if score is None else f"{score}/100"
-        self.feedback.setText(f"Rep {latest} · {label} · {rep_encouragement(score)}")
-        self.feedback.show()
         self.show_results_if_ready()
 
     def finish(self):
@@ -361,14 +406,22 @@ class PatientPage(QWidget):
             return
         self.phase = "results"
         ordered = [self.assessments[i] for i in range(1, self.completed + 1)]
-        self.history.record_session(a.score(self.routine.dtw_threshold) for a in ordered)
-        self.results.display(self.routine, ordered, self.target.value(), self.history)
+        self.history.record_session(
+            (a.score(self.routine.dtw_threshold) for a in ordered),
+            assessments=ordered, target_reps=self.target.value(), threshold=self.routine.dtw_threshold,
+        )
+        for index in range(self.items.count()):
+            item = self.items.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) == self.routine.routine_id:
+                self.update_routine_chart(item, self.history.scores)
+                break
+        self.results.display(self.routine, ordered, self.target.value(), self.history, self.recordings.clips)
         self.release_worker()
         self.camera_ready = False
         self.stack.setCurrentWidget(self.results)
 
-    def open_review(self):
-        self.review.display(self.routine, self.recordings.clips)
+    def open_review(self, number=-1):
+        self.review.display(self.routine, self.recordings.clips, selected=number)
         self.stack.setCurrentWidget(self.review)
 
     def close_review(self):

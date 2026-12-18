@@ -1,9 +1,9 @@
 QWidget#styledPage {
-    color: palette(window-text);
+    color: #333333;
 }
 
 QLabel {
-    color: palette(window-text);
+    color: #333333;
 }
 
 QLabel#heading {
@@ -13,6 +13,11 @@ QLabel#heading {
 
 QLabel#missingData {
     color: #b45309;
+}
+
+QLabel#lastScoreLabel {
+    color: #7b8790;
+    font-weight: bold;
 }
 
 QLabel#registerRoutineHeading {
@@ -188,7 +193,7 @@ QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }
 
-QPushButton#undoRepButton {
+QPushButton#undoRepButton, QPushButton#homeButton, QPushButton#closeDetailButton {
     padding: 0;
 }
 
@@ -300,4 +305,27 @@ QLabel#practiceSummary {
     font-weight: bold;
     padding: 16px;
     border-radius: 8px;
+}
+
+QLabel#resultComment {
+    color: #333;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+QLabel#resultReviewHeading {
+    color: #333;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QPushButton#reviewRepThumbnail {
+    background-color: #e2e8eb;
+    border: none;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+QPushButton#reviewRepThumbnail:hover {
+    background-color: #cbd5db;
 }

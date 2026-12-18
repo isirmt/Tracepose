@@ -4,12 +4,13 @@ from bisect import bisect_right
 from collections import deque
 
 import cv2
-from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
+from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, QTimer
 from PyQt6.QtGui import QImage
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.button import Button
+from ui.clip_timeline import SeekTimeline
 from ui.routine_demo import RoutineDemo
 from ui.video_preview import VideoPreview
 
@@ -60,19 +61,23 @@ class PracticeReview(QWidget):
         self.back = Button("Back to results")
         self.play = Button("Pause")
         self.play.clicked.connect(self.toggle)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider = SeekTimeline()
         self.slider.setRange(0, 0)
         player = self.demo.player
         player.setLoops(1)
         self.demo.video.hold_last_frame = True
         self.tail_clock = QElapsedTimer()
         self.tail_start = 0
+        self.in_tail = False
+        self.resume_after_seek = False
         self.timer = QTimer(self)
         self.timer.setInterval(20)
         self.timer.timeout.connect(self.advance)
         player.durationChanged.connect(self.update_duration)
         player.mediaStatusChanged.connect(self.media_status)
         self.slider.valueChanged.connect(self.seek)
+        self.slider.seekStarted.connect(self.start_seek)
+        self.slider.seekFinished.connect(self.finish_seek)
 
         layout = QVBoxLayout(self)
         title = QLabel("Review above limit")
@@ -88,23 +93,33 @@ class PracticeReview(QWidget):
         videos.addWidget(self.patient, 1)
         layout.addLayout(videos, 1)
         layout.addWidget(self.caption)
+        layout.addWidget(self.slider)
         controls = QHBoxLayout()
-        for widget in (self.back, self.play, self.slider):
+        for widget in (self.back, self.play):
             controls.addWidget(widget)
         layout.addLayout(controls)
 
-    def display(self, routine, clips):
+    def display(self, routine, clips, selected=-1):
         self.clips = clips
         self.selector.clear()
         for number in sorted(clips):
             self.selector.addItem(f"Your rep {number}  ·  Above limit", number)
+        index = self.selector.findData(selected)
+        if index >= 0:
+            self.selector.setCurrentIndex(index)
         self.demo.select(routine)
+        self.slider.set_source(routine.video_path if routine else None)
+        self.update_duration()
         self.set_playing(True)
 
     def clear(self):
         self.set_playing(False)
+        self.in_tail = False
+        self.tail_clock.invalidate()
+        self.resume_after_seek = False
         self.demo.select(None)
         self.demo.video.clear()
+        self.slider.set_source(None)
         self.selector.clear()
         self.clips = {}
         self.patient.clear()
@@ -129,30 +144,46 @@ class PracticeReview(QWidget):
         self.play.setText("Pause" if playing else "Play")
         if playing:
             self.timer.start()
-            if self.tail_clock.isValid():
-                self.tail_clock.restart()
+            if self.in_tail:
+                self.tail_clock.start()
             else:
                 self.demo.player.play()
         else:
             self.timer.stop()
-            if self.tail_clock.isValid():
+            if self.in_tail and self.tail_clock.isValid():
                 self.tail_start += self.tail_clock.elapsed()
+                self.tail_clock.invalidate()
             elif self.demo.player.isPlaying():
                 self.demo.player.pause()
+
+    def start_seek(self):
+        self.resume_after_seek = self.timer.isActive()
+        if self.resume_after_seek:
+            self.set_playing(False)
+
+    def finish_seek(self, position):
+        self.seek(position)
+        if self.resume_after_seek:
+            self.set_playing(True)
+        self.resume_after_seek = False
 
     def media_status(self, status):
         if status == QMediaPlayer.MediaStatus.EndOfMedia and self.timer.isActive():
             self.tail_start = self.demo.player.duration()
+            self.in_tail = True
             self.tail_clock.start()
 
     def seek(self, position):
         player = self.demo.player
         self.tail_clock.invalidate()
+        self.in_tail = False
         if player.duration() and position >= player.duration():
             player.pause()
             player.setPosition(player.duration() - 1)
             self.tail_start = position
-            self.tail_clock.start()
+            self.in_tail = True
+            if self.timer.isActive():
+                self.tail_clock.start()
         else:
             player.setPosition(position)
             if self.timer.isActive():
@@ -162,7 +193,7 @@ class PracticeReview(QWidget):
     def advance(self):
         # Follow the demo's actual playback clock, including any startup delay.
         # Only run an independent clock once the demo has finished.
-        if self.tail_clock.isValid():
+        if self.in_tail:
             position = self.tail_start + self.tail_clock.elapsed()
             if position >= self.slider.maximum():
                 self.seek(0)

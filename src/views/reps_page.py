@@ -1,12 +1,13 @@
 """Watch each saved repetition of a routine."""
 import filecmp
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QSignalBlocker, Qt, QTimer, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ui.button import BackButton
 from ui.clickable_list import ClickableList
+from ui.clip_timeline import SeekTimeline
 from ui.routes import Page
 from ui.routine_banner import RoutineBanner
 from ui.video_preview import VideoPreview
@@ -60,7 +61,22 @@ class RepsPage(QWidget):
         self.player = QMediaPlayer(self)
         self.player.setLoops(QMediaPlayer.Loops.Infinite.value)
         self.player.setVideoSink(video.sink)
-        row.addWidget(video, 4)
+        video_column = QVBoxLayout()
+        video_column.addWidget(video, 1)
+        self.timeline = SeekTimeline(compact=True)
+        self.pending_seek = None
+        self.seek_timer = QTimer(self)
+        self.seek_timer.setSingleShot(True)
+        self.seek_timer.setInterval(40)
+        self.seek_timer.timeout.connect(self.flush_seek)
+        self.resume_after_seek = False
+        self.timeline.seekStarted.connect(self.start_seek)
+        self.timeline.valueChanged.connect(self.request_seek)
+        self.timeline.seekFinished.connect(self.finish_seek)
+        self.player.durationChanged.connect(self.timeline.setMaximum)
+        self.player.positionChanged.connect(self.update_position)
+        video_column.addWidget(self.timeline)
+        row.addLayout(video_column, 4)
         layout.addLayout(row, 1)
         back = BackButton()
         back.clicked.connect(lambda: navigate(Page.DOCTOR))
@@ -87,11 +103,52 @@ class RepsPage(QWidget):
 
     def play(self, row):
         if 0 <= row < len(self.clips):
+            self.seek_timer.stop()
+            self.pending_seek = None
+            self.resume_after_seek = False
+            self.timeline.set_source(self.clips[row])
             self.player.setSource(QUrl.fromLocalFile(str(self.clips[row])))
             self.player.setPosition(0)
             self.player.play()
 
+    def start_seek(self):
+        self.resume_after_seek = self.player.isPlaying()
+        if self.resume_after_seek:
+            self.player.pause()
+
+    def request_seek(self, position):
+        if not self.timeline.isSliderDown():
+            self.player.setPosition(position)
+        elif not self.seek_timer.isActive():
+            self.player.setPosition(position)
+            self.seek_timer.start()
+        else:
+            self.pending_seek = position
+
+    def flush_seek(self):
+        if self.pending_seek is not None:
+            position, self.pending_seek = self.pending_seek, None
+            self.player.setPosition(position)
+            self.seek_timer.start()
+
+    def finish_seek(self, position):
+        self.seek_timer.stop()
+        self.pending_seek = None
+        self.player.setPosition(position)
+        if self.resume_after_seek:
+            self.player.play()
+        self.resume_after_seek = False
+
+    def update_position(self, position):
+        if not self.timeline.isSliderDown():
+            with QSignalBlocker(self.timeline):
+                self.timeline.setValue(position)
+
     def hideEvent(self, event):
+        self.seek_timer.stop()
+        self.pending_seek = None
+        self.resume_after_seek = False
         self.player.stop()
         self.player.setSource(QUrl())
+        self.timeline.set_source(None)
         super().hideEvent(event)

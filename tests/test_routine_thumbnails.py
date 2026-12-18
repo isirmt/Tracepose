@@ -12,12 +12,20 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from models.app_state import AppState, Routine
-from ui.routine_thumbnails import checkpoint_thumbnail
+from ui.routine_thumbnails import checkpoint_thumbnail, square_thumbnail
 from views.patient_page import PatientPage
 from views.doctor_page import DoctorPage
 
 
 class RoutineThumbnailTests(unittest.TestCase):
+    def test_square_thumbnail_has_rounded_transparent_corners(self):
+        app = QApplication.instance() or QApplication([])
+        image = QImage(100, 80, QImage.Format.Format_RGB32)
+        image.fill(QColor("red"))
+        result = square_thumbnail(image).toImage()
+        self.assertEqual(result.pixelColor(0, 0).alpha(), 0)
+        self.assertEqual(result.pixelColor(36, 36).name(), "#ff0000")
+
     def test_uses_representative_rep_checkpoint(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -63,10 +71,11 @@ class RoutineThumbnailTests(unittest.TestCase):
                 page = PatientPage(state, lambda _: None)
                 for _ in range(100):
                     app.processEvents()
-                    if not page.items.item(0).icon().isNull():
+                    pixmap = page.items.itemWidget(page.items.item(0)).thumbnail.pixmap()
+                    if pixmap is not None and not pixmap.isNull():
                         break
                     QTest.qWait(10)
-                self.assertFalse(page.items.item(0).icon().isNull())
+                self.assertFalse(page.items.itemWidget(page.items.item(0)).thumbnail.pixmap().isNull())
                 page.close()
 
     def test_thumbnail_appears_in_doctor_list(self):

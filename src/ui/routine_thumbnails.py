@@ -3,18 +3,28 @@
 import filecmp
 
 import cv2
-from PyQt6.QtCore import QObject, QRunnable, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QPixmap
+from PyQt6.QtCore import QObject, QRunnable, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QImage, QPainter, QPainterPath, QPixmap
 
 from core.pose_sequence import PoseSequence
 
 
-def square_thumbnail(image, size=72):
+def square_thumbnail(image, size=72, radius=8):
     side = min(image.width(), image.height())
     cropped = image.copy((image.width() - side) // 2, (image.height() - side) // 2, side, side)
-    return QPixmap.fromImage(cropped).scaled(
+    scaled = QPixmap.fromImage(cropped).scaled(
         size, size, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
     )
+    rounded = QPixmap(size, size)
+    rounded.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(rounded)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(0, 0, size, size), radius, radius)
+    painter.setClipPath(path)
+    painter.drawPixmap(0, 0, scaled)
+    painter.end()
+    return rounded
 
 
 def checkpoint_thumbnail(routine, clips):
