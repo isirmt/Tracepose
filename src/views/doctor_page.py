@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QListWidget, QListWidgetItem, QMessageBox, QVBoxLayout, QWidget,
 )
 
-from ui.button import BackButton, Button
+from ui.button import BackButton, Button, LinkButton
 from ui.confirmation_dialog import confirm
 from ui.page_title import PageTitle
 from ui.rounded_line_edit import RoundedLineEdit
@@ -114,17 +114,6 @@ class DoctorPage(QWidget):
         register.set_icon("video")
         title = PageTitle("Doctor", icon="stethoscope")
         actions.addWidget(title)
-        preset_buttons = QHBoxLayout()
-        self.import_button = Button("Import")
-        self.import_button.set_icon("arrow-up-from-line")
-        self.import_button.clicked.connect(self.import_preset)
-        self.export_button = Button("Export")
-        self.export_button.set_icon("arrow-down-to-line")
-        self.export_button.clicked.connect(self.export_preset)
-        preset_buttons.addWidget(self.import_button)
-        preset_buttons.addWidget(self.export_button)
-        preset_buttons.addStretch()
-        actions.addLayout(preset_buttons)
         self.preset_directory = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
@@ -145,6 +134,17 @@ class DoctorPage(QWidget):
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
         actions.addWidget(open_video)
+        separator = QLabel("or")
+        separator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        actions.addWidget(separator)
+        self.import_button = Button("Import Routine (.zip)")
+        self.import_button.set_icon("arrow-up-from-line")
+        self.import_button.clicked.connect(self.import_preset)
+        actions.addWidget(self.import_button)
+        self.export_button = LinkButton("Export (.zip)")
+        self.export_button.setObjectName("presetExportLink")
+        self.export_button.clicked.connect(self.export_preset)
+        actions.addWidget(self.export_button, alignment=Qt.AlignmentFlag.AlignCenter)
         actions.addStretch()
         actions.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(actions, 2)

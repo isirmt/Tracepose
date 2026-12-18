@@ -63,6 +63,27 @@ class Button(QPushButton):
         self.style().drawControl(QStyle.ControlElement.CE_PushButton, option, painter, self)
 
 
+class LinkButton(Button):
+    """A button presented as an underlined text link."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, rounded=False, **kwargs)
+        self._set_underlined(True)
+
+    def _set_underlined(self, underlined):
+        font = self.font()
+        font.setUnderline(underlined)
+        self.setFont(font)
+
+    def enterEvent(self, event):
+        self._set_underlined(False)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._set_underlined(True)
+        super().leaveEvent(event)
+
+
 class BackButton(Button):
     def __init__(self, text="Back", parent=None):
         super().__init__(text, parent)
