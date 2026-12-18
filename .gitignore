@@ -9,3 +9,5 @@ venv/
 /dataset/
 /uploads
 /timings/
+/build/
+/dist/

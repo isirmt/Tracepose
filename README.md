@@ -1,6 +1,26 @@
-# SIIT-CU group1 subject
+# Tracepose
 
-## How to launch demo app
+## Windows installer build
+
+In a Windows development environment, install the application requirements and
+`requirements-build.txt`, then run:
+
+```powershell
+.\.venv\Scripts\python.exe -m PyInstaller --clean --noconfirm installer/app.spec
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer/setup.iss
+```
+
+The second command requires Inno Setup 6; adjust its path if installed elsewhere.
+The resulting installer is `dist/Tracepose-Setup.exe`. Application data is
+stored separately in the user's local application data directory and is retained
+when the application is uninstalled.
+
+## License
+
+The application is distributed under [GPL version 3](LICENSE). Third-party
+components, models and icons have their own license terms.
+
+## How to launch the app
 
 in the project root,
 
@@ -51,7 +71,7 @@ Select **For Doctor** to register or delete routine videos. Enter a routine name
 See the [doctor mode documentation](docs/doctor-mode.md) for the workflow, data sharing, storage, and tests (in Japanese).
 
 Routine data and practice history are stored in the user's local application data directory
-(`%LOCALAPPDATA%\Workshop group1 demo app\data` on Windows). On first launch after
+(`%LOCALAPPDATA%\Tracepose\data` on Windows). On first launch after
 this change, existing routine files, rep videos, reports, and score history are copied
 from the previous locations; the originals are left in place.
 
