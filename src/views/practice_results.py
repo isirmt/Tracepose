@@ -27,6 +27,10 @@ class PracticeResults(QWidget):
         self.comment.setWordWrap(True)
         summary.addWidget(self.comment, 1)
         layout.addLayout(summary)
+        self.history_warning = QLabel("Could not save this session's results.")
+        self.history_warning.setWordWrap(True)
+        self.history_warning.hide()
+        layout.addWidget(self.history_warning)
 
         self.chart = ScoreChart()
         layout.addWidget(self.chart, 1)
@@ -71,6 +75,7 @@ class PracticeResults(QWidget):
             else f"Session score: {history.average:g} out of 100"
         )
         self.comment.setText(encouragement(history.average, history.previous_best))
+        self.history_warning.setVisible(not getattr(history, "available", True))
         self.chart.display(history)
         self._show_reps(results, routine.dtw_threshold, clips or {})
 

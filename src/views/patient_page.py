@@ -420,7 +420,10 @@ class PatientPage(QWidget):
             return
         self.phase = "results"
         ordered = [self.assessments[i] for i in range(1, self.completed + 1)]
-        self.history.record_session(a.score(self.routine.dtw_threshold) for a in ordered)
+        self.history.record_session(
+            (a.score(self.routine.dtw_threshold) for a in ordered),
+            assessments=ordered, target_reps=self.target.value(), threshold=self.routine.dtw_threshold,
+        )
         for index in range(self.items.count()):
             item = self.items.item(index)
             if item.data(Qt.ItemDataRole.UserRole) == self.routine.routine_id:

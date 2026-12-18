@@ -283,6 +283,10 @@ class PracticeTests(unittest.TestCase):
         expected = sum(page.assessments[i].score(page.routine.dtw_threshold) for i in (1, 2)) / 2
         self.assertEqual(page.results.chart.history.scores, [expected])
         self.assertEqual(page.results.score.score, expected)
+        with closing(page.history.connect()) as db:
+            saved = db.execute("SELECT rep_number, distance, reason, score FROM practice_repetitions ORDER BY rep_number").fetchall()
+        self.assertEqual(saved, [(i, page.assessments[i].distance, page.assessments[i].reason,
+                                  page.assessments[i].score(page.routine.dtw_threshold)) for i in (1, 2, 3)])
         self.assertFalse(page.results.chart.grab().isNull())
         self.assertIsNone(page.worker)
         page.results.retry.click()
