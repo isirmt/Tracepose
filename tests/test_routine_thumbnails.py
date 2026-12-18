@@ -63,10 +63,11 @@ class RoutineThumbnailTests(unittest.TestCase):
                 page = PatientPage(state, lambda _: None)
                 for _ in range(100):
                     app.processEvents()
-                    if not page.items.item(0).icon().isNull():
+                    pixmap = page.items.itemWidget(page.items.item(0)).thumbnail.pixmap()
+                    if pixmap is not None and not pixmap.isNull():
                         break
                     QTest.qWait(10)
-                self.assertFalse(page.items.item(0).icon().isNull())
+                self.assertFalse(page.items.itemWidget(page.items.item(0)).thumbnail.pixmap().isNull())
                 page.close()
 
     def test_thumbnail_appears_in_doctor_list(self):

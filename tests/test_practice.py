@@ -103,6 +103,27 @@ class PracticeTests(unittest.TestCase):
         self.assertEqual(self.page.items.count(), 1)
         self.assertEqual(self.page.items.item(0).text(), "Demo")
 
+    def test_selection_shows_history_chart_and_row_remains_clickable(self):
+        routine = self.publish()
+        item = self.page.items.item(0)
+        self.assertTrue(self.page.items.itemWidget(item).chart.isHidden())
+        history = ScoreHistory(self.state.directory, routine.routine_id)
+        history.record_session([40])
+        history.record_session([80])
+        self.page.refresh()
+        item = self.page.items.item(0)
+        chart = self.page.items.itemWidget(item).chart
+        self.assertFalse(chart.isHidden())
+        self.assertEqual(chart.values, [40, 80])
+        self.assertNotIn('<text ', chart.svg())
+        self.assertIn('fill="url(#fill)"', chart.svg())
+        rect = self.page.items.visualItemRect(item)
+        QTest.mouseClick(self.page.items.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
+        self.assertIs(self.page.routine, routine)
+        self.page.history.record_session([90])
+        self.page.update_routine_chart(item, self.page.history.scores)
+        self.assertEqual(chart.values, [40, 80, 90])
+
     def test_feet_warning_requires_sustained_missing_and_clears(self):
         self.publish()
         self.page.items.setCurrentRow(0)

@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import QScrollBar, QWidget
 class LineChart(QWidget):
     def __init__(self, parent=None, *, title="", color="#1f8070", background="#ffffff", minimum=0,
                  maximum=100, window=30, empty_text="No data yet",
-                 show_x_labels=True, show_y_labels=True, show_grid=True):
+                 show_x_labels=True, show_y_labels=True, show_grid=True,
+                 show_fill=True, compact=False):
         super().__init__(parent)
         if maximum <= minimum or window < 1:
             raise ValueError("Invalid chart range or window size")
@@ -21,8 +22,9 @@ class LineChart(QWidget):
         self.empty_text = empty_text
         self.show_x_labels, self.show_y_labels = show_x_labels, show_y_labels
         self.show_grid = show_grid
+        self.show_fill, self.compact = show_fill, compact
         self.values = []
-        self.setMinimumHeight(155)
+        self.setMinimumHeight(20 if compact else 155)
         self.scroll = QScrollBar(Qt.Orientation.Horizontal, self)
         self.scroll.valueChanged.connect(self.update)
         self.scroll.hide()
@@ -43,9 +45,12 @@ class LineChart(QWidget):
         self.update()
 
     def svg(self):
-        width, height = max(80, self.width()), max(100, self.height())
-        left, right, top = 44, max(45, width - 20), 34
-        bottom = max(top + 1, height - (40 if self.scroll.maximum() else 24))
+        width = max(20 if self.compact else 80, self.width())
+        height = max(20 if self.compact else 100, self.height())
+        left = 6 if self.compact else 44
+        right = max(left + 1, width - (6 if self.compact else 20))
+        top = 6 if self.compact else 34
+        bottom = max(top + 1, height - (6 if self.compact else (40 if self.scroll.maximum() else 24)))
         title, color = escape(self.title), escape(self.color, quote=True)
         parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
                  f'viewBox="0 0 {width} {height}" font-family="Arial">',
@@ -53,15 +58,19 @@ class LineChart(QWidget):
                  f'<stop offset="0" stop-color="{color}" stop-opacity="0.32"/>'
                  f'<stop offset="1" stop-color="{color}" stop-opacity="0"/>'
                  '</linearGradient></defs>',
-                 f'<text x="12" y="19" fill="#30465c" font-size="13">{title}</text>']
+                 ]
         if self.background is not None:
             background = escape(self.background, quote=True)
-            parts.insert(-1, f'<rect width="{width}" height="{height}" rx="10" fill="{background}"/>')
+            parts.append(f'<rect width="{width}" height="{height}" rx="10" fill="{background}"/>')
+        if title:
+            parts.append(f'<text x="12" y="19" fill="#30465c" font-size="13">{title}</text>')
         start = self.scroll.value()
         values = self.values[start:start + self.window]
         if not values:
-            parts.append(f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" '
-                         f'fill="#64748b" font-size="13">{escape(self.empty_text)}</text></svg>')
+            if self.empty_text:
+                parts.append(f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" '
+                             f'fill="#64748b" font-size="13">{escape(self.empty_text)}</text>')
+            parts.append('</svg>')
             return "".join(parts)
         for i in range(6):
             value = self.minimum + (self.maximum - self.minimum) * i / 5
@@ -84,8 +93,9 @@ class LineChart(QWidget):
         line = " ".join(f'{"M" if i == 0 else "L"} {x:.2f} {y:.2f}'
                         for i, (x, y) in enumerate(points))
         if len(points) > 1:
-            parts.append(f'<path d="{line} L {points[-1][0]:.2f} {bottom} '
-                         f'L {points[0][0]:.2f} {bottom} Z" fill="url(#fill)"/>')
+            if self.show_fill:
+                parts.append(f'<path d="{line} L {points[-1][0]:.2f} {bottom} '
+                             f'L {points[0][0]:.2f} {bottom} Z" fill="url(#fill)"/>')
             parts.append(f'<path d="{line}" fill="none" stroke="{color}" stroke-width="2.5" '
                          'stroke-linecap="round" stroke-linejoin="round"/>')
         for x, y in points:
