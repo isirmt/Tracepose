@@ -107,6 +107,7 @@ class PracticeTests(unittest.TestCase):
         routine = self.publish()
         item = self.page.items.item(0)
         self.assertTrue(self.page.items.itemWidget(item).chart.isHidden())
+        self.assertTrue(self.page.items.itemWidget(item).score_badge.isHidden())
         history = ScoreHistory(self.state.directory, routine.routine_id)
         history.record_session([40])
         history.record_session([80])
@@ -115,6 +116,7 @@ class PracticeTests(unittest.TestCase):
         chart = self.page.items.itemWidget(item).chart
         self.assertFalse(chart.isHidden())
         self.assertEqual(chart.values, [40, 80])
+        self.assertEqual(self.page.items.itemWidget(item).score_badge.score, 80)
         self.assertNotIn('<text ', chart.svg())
         self.assertIn('fill="url(#fill)"', chart.svg())
         rect = self.page.items.visualItemRect(item)
@@ -123,6 +125,7 @@ class PracticeTests(unittest.TestCase):
         self.page.history.record_session([90])
         self.page.update_routine_chart(item, self.page.history.scores)
         self.assertEqual(chart.values, [40, 80, 90])
+        self.assertEqual(self.page.items.itemWidget(item).score_badge.score, 90)
 
     def test_feet_warning_requires_sustained_missing_and_clears(self):
         self.publish()

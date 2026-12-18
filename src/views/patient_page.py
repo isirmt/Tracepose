@@ -25,6 +25,7 @@ from ui.practice_worker import PracticeWorker
 from ui.repetition_progress import PROGRESS_COLORS, RepetitionProgress
 from ui.routine_demo import RoutineDemo
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
+from ui.score_badge import ScoreBadge
 from ui.routes import Page
 from views.practice_results import PracticeResults
 from views.practice_review import PracticeReview, ReviewClips
@@ -195,6 +196,11 @@ class PatientPage(QWidget):
             policy.setRetainSizeWhenHidden(True)
             row.chart.setSizePolicy(policy)
             row_layout.addWidget(row.chart)
+            row.score_badge = ScoreBadge()
+            policy = row.score_badge.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            row.score_badge.setSizePolicy(policy)
+            row_layout.addWidget(row.score_badge)
             self.items.setItemWidget(item, row)
             self.update_routine_chart(item)
             thumbnails.append((routine, clips))
@@ -221,9 +227,12 @@ class PatientPage(QWidget):
         if scores is None:
             scores = (ScoreHistory(self.state.directory, item.data(Qt.ItemDataRole.UserRole)).scores
                       if (self.state.directory / "scores.sqlite3").is_file() else [])
-        chart = self.items.itemWidget(item).chart
+        row = self.items.itemWidget(item)
+        chart = row.chart
         chart.set_values(scores[-chart.window:])
         chart.setVisible(bool(scores))
+        row.score_badge.set_score(scores[-1] if scores else None)
+        row.score_badge.setVisible(bool(scores))
 
     def thumbnail_finished(self, generation):
         self.thumbnail_tasks.pop(generation, None)
