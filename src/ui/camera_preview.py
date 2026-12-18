@@ -7,6 +7,7 @@ from ui.pose_preview import LivePreview
 
 
 class CameraPreview(LivePreview):
+    live_frame = pyqtSignal(object, object)
     sample = pyqtSignal(object, object)
     unavailable = pyqtSignal()
 
@@ -29,8 +30,13 @@ class CameraPreview(LivePreview):
         self.camera.errorOccurred.connect(self._on_camera_error)
         self.capture_session.setCamera(self.camera)
         self.start()
+        self.worker.live_frame.connect(self._forward_frame)
         self.worker.sample.connect(self._forward)
         self.camera.start()
+
+    def _forward_frame(self, ms, rgb):
+        if self.worker and self.sender() == self.worker:
+            self.live_frame.emit(ms, rgb)
 
     def _forward(self, ms, result):
         if self.worker and self.sender() == self.worker:
