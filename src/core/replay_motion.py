@@ -1,4 +1,5 @@
 """Replay a recording through the same automatic tracker as patient practice."""
+from .timing import measured, parameters, stage
 import argparse
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from .pose_sequence import video_results
 from .practice import assess
 
 
+@measured("replay_motion")
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=Path, help="One complete cycle (.template or video)")
@@ -22,11 +24,13 @@ def main():
         reference = MotionReference(load_recording(args.reference))
         tracker = MotionTracker(reference)
         print(f"Joints={reference.joints} poses={len(reference.active)}")
+        parameters(joints=len(reference.joints))
         count = 0
         with video_detector() as detector:
             for ms, result, _ in video_results(args.patient, detector, stride=args.stride,
                                                max_width=args.max_width):
-                completed = tracker.append(ms, result)
+                with stage("track"):
+                    completed = tracker.append(ms, result)
                 if completed:
                     count += 1
                     rep, trace = completed

@@ -1,4 +1,5 @@
 """Offline completion-event evaluation. Run with python -m core.event_eval."""
+from .timing import measured, parameters, stage
 import argparse
 import csv
 from pathlib import Path
@@ -91,12 +92,16 @@ def evaluate(truth, detected, tolerance):
     return events, summary
 
 
+@measured("event_score")
 def score(folder, tolerances):
     truth = read(folder / "ground_truth.csv")
     detected = read(folder / "detections.csv")
+    tolerances = list(tolerances)
+    parameters(actual=len(truth), detected=len(detected), tolerances_ms=tolerances)
     events, summaries = [], []
     for tolerance in tolerances:
-        rows, summary = evaluate(truth, detected, tolerance)
+        with stage("match_events"):
+            rows, summary = evaluate(truth, detected, tolerance)
         events.extend(rows)
         summaries.append(summary)
         print(dict(zip(SUMMARY, summary)))
@@ -104,6 +109,7 @@ def score(folder, tolerances):
     save(folder / "summary.csv", SUMMARY, summaries)
 
 
+@measured("event_detect")
 def detect(video, reference_path, folder):
     from .compare_recordings import load_recording
     from .mediapipe_skeleton_extractor import video_detector
@@ -111,17 +117,20 @@ def detect(video, reference_path, folder):
     from .pose_sequence import video_results
     from .practice import assess
 
-    reference = MotionReference(load_recording(reference_path))
+    with stage("prepare_reference"):
+        reference = MotionReference(load_recording(reference_path))
     tracker = MotionTracker(reference)
     rows = []
     with video_detector() as detector:
         for ms, result, _ in video_results(video, detector):
-            completed = tracker.append(ms, result)
+            with stage("track"):
+                completed = tracker.append(ms, result)
             if completed:
                 rep, trace = completed
                 assessment = assess(reference, trace)
                 rows.append((rep.start_ms, ";".join(map(str, rep.turns_ms)), rep.end_ms,
                              assessment.distance, assessment.reason))
+    parameters(repetitions=len(rows), joints=len(reference.joints))
     save(folder / "detections.csv", DETECTION, rows)
     save(folder / "inputs.csv", ("video", "reference"), [(video.name, reference_path.name)])
     print(f"Detected {len(rows)} repetitions in {video.name}")
