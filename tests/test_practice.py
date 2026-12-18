@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QPushButton
 
 from core.pose_sequence import SequenceBuilder
 from core.practice import Assessment, encouragement, summarize
@@ -239,11 +239,14 @@ class PracticeTests(unittest.TestCase):
                 page.camera_preview.live_frame.emit(self.now + 50, frame)
                 self.feed([y], knee=knee, missing=number == 4)
         self.wait_for(lambda: page.phase == "results")
-        self.assertTrue(page.results.review.isVisible())
+        self.assertTrue(page.results.review_section.isVisible())
         self.assertEqual(sorted(page.recordings.clips), [1, 3])
-        page.results.review.click()
+        review_button = next(button for button in page.results.review_section.findChildren(QPushButton)
+                             if button.accessibleName() == "Review rep 3")
+        review_button.click()
         review = page.review
         self.assertIs(page.stack.currentWidget(), review)
+        self.assertEqual(review.selector.currentData(), 3)
         self.wait_for(lambda: review.slider.maximum() > 0 and not review.demo.video.image.isNull())
         review.play.click()
         self.assertFalse(review.demo.player.isPlaying())
@@ -262,7 +265,7 @@ class PracticeTests(unittest.TestCase):
         self.squat()
         page.finish()
         self.wait_for(lambda: page.phase == "results")
-        self.assertTrue(page.results.review.isHidden())
+        self.assertTrue(page.results.review_section.isHidden())
 
     def test_target_and_ordered_results(self):
         self.publish()
@@ -275,14 +278,11 @@ class PracticeTests(unittest.TestCase):
         self.squat()
         self.assertEqual(page.completed, 3)
         self.wait_for(lambda: page.phase == "results")
-        table = page.results.table
-        self.assertEqual([table.item(i, 2).text() for i in range(3)],
-                         ["Matched", "Above limit", "Not evaluated"])
-        self.assertIn("50%", page.results.summary.text())
-        self.assertEqual(table.item(2, 3).text(), "—")
-        self.assertIn("Great start", page.results.summary.text())
+        self.assertEqual(page.results.score.results, [page.assessments[i] for i in (1, 2, 3)])
+        self.assertIn("Great start", page.results.comment.text())
         expected = sum(page.assessments[i].score(page.routine.dtw_threshold) for i in (1, 2)) / 2
         self.assertEqual(page.results.chart.history.scores, [expected])
+        self.assertEqual(page.results.score.score, expected)
         self.assertFalse(page.results.chart.grab().isNull())
         self.assertIsNone(page.worker)
         page.results.retry.click()
@@ -317,9 +317,8 @@ class PracticeTests(unittest.TestCase):
                     page.camera_preview.sample.emit(self.now, result)
                 self.wait_for(lambda: page.phase == "results")
                 self.assertEqual(page.progress.value(), 1)
-                self.assertIn("1 / 1", page.results.summary.text())
-                self.assertIn("Target reached", page.results.title.text())
-                self.assertEqual(page.results.table.item(0, 2).text(), "Matched")
+                self.assertEqual(len(page.results.score.results), 1)
+                self.assertTrue(page.results.score.results[0].matched(routine.dtw_threshold))
                 page.clear_selection()
 
     def test_patient_target_is_local_to_practice_and_can_be_changed_on_retry(self):
@@ -346,8 +345,7 @@ class PracticeTests(unittest.TestCase):
         self.squat()
         self.squat()
         self.wait_for(lambda: page.phase == "results")
-        self.assertIn("2 / 2", page.results.summary.text())
-        self.assertNotIn("0.40", page.results.note.text())
+        self.assertEqual(len(page.results.score.results), 2)
         page.results.retry.click()
         self.assertTrue(page.target.isEnabled())
         self.assertEqual(page.target.value(), 2)
@@ -372,9 +370,7 @@ class PracticeTests(unittest.TestCase):
         self.assertTrue(self.page.end.isEnabled())
         self.page.end.click()
         self.wait_for(lambda: self.page.phase == "results")
-        self.assertIn("Ended early", self.page.results.title.text())
-        self.assertIn("1 / 5", self.page.results.summary.text())
-        self.assertNotIn("%", self.page.results.summary.text())
+        self.assertEqual(len(self.page.results.score.results), 1)
 
     def test_old_routine_without_template_is_hidden_and_not_modified(self):
         routine = self.publish(template=False)
