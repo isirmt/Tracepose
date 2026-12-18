@@ -41,7 +41,7 @@ QListWidget::item {
     outline: none;
 }
 
-QListWidget#presetRoutineList {
+QListWidget#presetRoutineList, QListWidget#repList {
     font-size: 16px;
 }
 

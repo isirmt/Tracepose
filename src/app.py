@@ -12,7 +12,7 @@ from ui.theme import apply_light_theme
 
 def main() -> int:
     app = QApplication(sys.argv)
-    app.setApplicationName("Workshop group1 demo app")
+    app.setApplicationName("Tracepose")
     apply_light_theme(app)
     stylesheet = Path(__file__).parent / "ui" / "styles.qss"
     app.setStyleSheet(stylesheet.read_text(encoding="utf-8"))

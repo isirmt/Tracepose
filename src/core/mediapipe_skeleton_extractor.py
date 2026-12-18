@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 import cv2
 import numpy as np
 import mediapipe as mp
@@ -88,7 +89,8 @@ def extract_from_result(result):
     return normalize_pose_3d(result.pose_world_landmarks[0])
 
 
-MODEL = Path(__file__).resolve().parents[2] / "models" / "pose_landmarker_full.task"
+MODEL = (Path(sys._MEIPASS) if getattr(sys, "frozen", False)
+         else Path(__file__).resolve().parents[2]) / "models" / "pose_landmarker_full.task"
 
 
 def video_detector(model_path=MODEL):

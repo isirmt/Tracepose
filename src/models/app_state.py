@@ -2,6 +2,9 @@
 
 import json
 import shutil
+import sqlite3
+import tempfile
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -52,17 +55,74 @@ class AppState(QObject):
     def __init__(self, directory: Path | None = None) -> None:
         super().__init__()
         root = Path(__file__).resolve().parents[2]
-        self.directory = directory or root / "dataset"
+        app_data = Path(QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppLocalDataLocation
+        ))
+        self.directory = Path(directory) if directory is not None else app_data / "data"
         self.registration = Registration()
         self._routines = {}
         self.load_errors = []
         if directory is None:
-            legacy = Path(QStandardPaths.writableLocation(
-                QStandardPaths.StandardLocation.AppLocalDataLocation
-            )) / "routines"
-            self._load(legacy, "*.json")
-            self._load(root, "routine-*.json")
-        self._load(self.directory, "routine-*.json")
+            try:
+                old_app_data = app_data.parent / "Workshop group1 demo app"
+                self._migrate_legacy_data(root, app_data / "routines", old_app_data)
+            except (OSError, sqlite3.Error) as error:
+                self.load_errors.append(f"Could not migrate existing data: {error}")
+        self._load(self.directory, "*.json")
+
+    def _migrate_legacy_data(self, root: Path, legacy: Path, old_app_data: Path | None = None) -> None:
+        """Copy old data once, retaining the originals and existing destination files."""
+        marker = self.directory / ".legacy-migration-complete"
+        if marker.exists():
+            return
+        self.directory.mkdir(parents=True, exist_ok=True)
+
+        def copy_file(source, target):
+            if target.exists():
+                return
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temp:
+                pending = Path(temp.name)
+            try:
+                shutil.copy2(source, pending)
+                pending.replace(target)
+            finally:
+                pending.unlink(missing_ok=True)
+
+        sources = []
+        if old_app_data is not None:
+            sources.extend(((old_app_data / "data", "*.json"),
+                            (old_app_data / "routines", "*.json")))
+        sources.extend(((root / "dataset", "routine-*.json"),
+                        (legacy, "*.json"), (root, "routine-*.json")))
+        for source, pattern in sources:
+            for metadata in source.glob(pattern):
+                for suffix in (".mp4", ".template", ".json"):
+                    file = metadata.with_suffix(suffix)
+                    target = self.directory / file.name
+                    if file.is_file() and not target.exists():
+                        copy_file(file, target)
+            for name in ("reps", "csv"):
+                folder = source / name
+                if folder.is_dir():
+                    for file in folder.rglob("*"):
+                        if file.is_file():
+                            target = self.directory / name / file.relative_to(folder)
+                            if not target.exists():
+                                copy_file(file, target)
+            database = source / "scores.sqlite3"
+            target = self.directory / database.name
+            if database.is_file() and not target.exists():
+                with tempfile.NamedTemporaryFile(dir=self.directory, delete=False) as temp:
+                    pending = Path(temp.name)
+                try:
+                    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as old:
+                        with closing(sqlite3.connect(pending)) as new:
+                            old.backup(new)
+                    pending.replace(target)
+                finally:
+                    pending.unlink(missing_ok=True)
+        marker.touch()
 
     def _load(self, directory: Path, pattern: str) -> None:
         for file in directory.glob(pattern):

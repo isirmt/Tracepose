@@ -15,7 +15,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self, state: AppState) -> None:
         super().__init__()
-        self.setWindowTitle("Demo app")
+        self.setWindowTitle("Tracepose")
         self.resize(800, 600)
 
         self.stack = QStackedWidget()
