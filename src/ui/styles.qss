@@ -90,6 +90,18 @@ QLabel#repBadge {
     font-weight: bold;
 }
 
+QWidget#missingFeetBadge {
+    background-color: #fef3c7;
+    border-radius: 18px;
+}
+
+QLabel#missingFeetBadgeText {
+    color: #000000;
+    font-size: 14px;
+    font-weight: bold;
+    background: transparent;
+}
+
 QWidget#recordingBadge {
     background-color: #b91c1c;
     border-radius: 8px;

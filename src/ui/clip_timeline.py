@@ -71,6 +71,7 @@ class ClipTimeline(QWidget):
         self.duration = 0
         self.start = self.end = self.position = 0
         self.frames = []
+        self.missing_feet = []
         self.dragging = None
         self.selectable = selectable
         self.setMinimumHeight(88)
@@ -91,6 +92,10 @@ class ClipTimeline(QWidget):
 
     def set_position(self, position):
         self.position = position
+        self.update()
+
+    def set_missing_feet(self, intervals):
+        self.missing_feet = list(intervals)
         self.update()
 
     def _x(self, ms):
@@ -126,6 +131,13 @@ class ClipTimeline(QWidget):
             start, end = self._x(self.start), self._x(self.end)
             painter.fillRect(QRectF(left, track.top(), max(0, start - left), track.height()), QColor(18, 35, 43, 150))
             painter.fillRect(QRectF(end, track.top(), max(0, right - end), track.height()), QColor(18, 35, 43, 150))
+            if self.duration:
+                for first, last in self.missing_feet:
+                    first, last = max(0, first), min(self.duration, last)
+                    if last > first:
+                        x1, x2 = self._x(first), self._x(last)
+                        painter.fillRect(QRectF(x1, track.top(), max(1, x2 - x1), track.height()),
+                                         QColor(255, 205, 65, 90))
             painter.setPen(QPen(QColor("#1f5966"), 3))
             painter.drawRect(QRectF(start, track.top() + 1, max(0, end - start), track.height() - 2))
             painter.setPen(Qt.PenStyle.NoPen)
