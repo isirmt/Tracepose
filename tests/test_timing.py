@@ -10,6 +10,8 @@ import numpy as np
 from core.dtw import calculate_dtw
 from core.pose_sequence import video_results
 from core.timing import measured
+from PyQt6.QtGui import QImage
+from ui.pose_preview import PoseWorker
 
 
 class TimingTest(unittest.TestCase):
@@ -45,6 +47,20 @@ class TimingTest(unittest.TestCase):
         self.assertEqual(report["parameters"]["estimated_duration_ms"], 120)
         self.assertEqual(report["parameters"]["decoded_frames"], 3)
         self.assertEqual(report["stages"]["pose_inference"]["calls"], 2)
+
+    def test_camera_uses_relative_span_and_counts_inference(self):
+        worker = PoseWorker()
+        frame = QImage(8, 4, QImage.Format.Format_RGB888)
+        frame.fill(0)
+        with patch.object(worker.frames, "get", side_effect=[(frame, 300000), (frame, 300050)]), \
+                patch.object(worker, "isInterruptionRequested", side_effect=[False, False, True]), \
+                patch("ui.pose_preview.detect_rgb", side_effect=[None, None]), \
+                patch("ui.pose_preview.image_joints", return_value={}):
+            worker.live(None)
+        report = json.loads(next(self.folder.glob("*.json")).read_text())
+        self.assertEqual(report["parameters"]["capture_span_ms"], 50)
+        self.assertEqual(report["stages"]["pose_inference"]["calls"], 2)
+        self.assertEqual(report["stages"]["color_conversion"]["calls"], 2)
 
     def test_write_failure_preserves_original_error(self):
         with patch("core.timing._save") as save:
