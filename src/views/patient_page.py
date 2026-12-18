@@ -14,7 +14,6 @@ from ui.line_chart import LineChart
 from ui.page_title import PageTitle
 
 from core.motion_tracker import MotionTracker
-from core.practice import rep_encouragement
 from core.score_history import ScoreHistory
 from core.routine_validation import routine_problem
 from core.squat import SquatDetector, SquatTracker
@@ -138,11 +137,6 @@ class PatientPage(QWidget):
         right.addLayout(legend)
         videos.addLayout(right, 3)
         body.addLayout(videos, 1)
-        self.feedback = QLabel()
-        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
-        self.feedback.setWordWrap(True)
-        body.addWidget(self.feedback)
-        self.feedback.hide()
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         body.addWidget(self.hint)
@@ -284,8 +278,6 @@ class PatientPage(QWidget):
         self.phase = "idle"
         self.ready = False
         self.items.setEnabled(True)
-        self.feedback.clear()
-        self.feedback.hide()
         self.hint.setText("Keep your whole body in view. A 45° camera angle works best.")
         self.end.hide()
         routine_id = selected[0].data(Qt.ItemDataRole.UserRole) if selected else None
@@ -386,7 +378,6 @@ class PatientPage(QWidget):
         self.recordings.complete(self.completed, rep)
         self.update_count()
         if self.routine:
-            self.feedback.setText(f"Comparing rep {self.completed}…")
             self.worker.submit(self.completed, sequence)
             if self.completed == self.target.value():
                 self.finish()
@@ -399,11 +390,6 @@ class PatientPage(QWidget):
         threshold = self.routine.dtw_threshold
         if result.distance is None or result.matched(threshold):
             self.recordings.clips.pop(number, None)
-        latest = max(self.assessments)
-        score = self.assessments[latest].score(threshold)
-        label = "Not evaluated" if score is None else f"{score}/100"
-        self.feedback.setText(f"Rep {latest} · {label} · {rep_encouragement(score)}")
-        self.feedback.show()
         self.show_results_if_ready()
 
     def finish(self):
