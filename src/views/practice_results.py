@@ -35,8 +35,6 @@ class PracticeResults(QWidget):
         self.table.setShowGrid(False)
         self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Details"])
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         layout.addWidget(self.table, 1)
@@ -74,6 +72,17 @@ class PracticeResults(QWidget):
         )
         self.table.setRowCount(len(results))
         metrics = self.table.fontMetrics()
+        has_details = any(result.reason.strip() for result in results)
+        header = self.table.horizontalHeader()
+        header.setStretchLastSection(False)
+        self.table.setColumnHidden(4, not has_details)
+        if has_details:
+            header.setMinimumSectionSize(-1)
+            header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+            header.setStretchLastSection(True)
+        else:
+            header.setMinimumSectionSize(metrics.horizontalAdvance("Not evaluated") + 28)
+            header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for row, result in enumerate(results):
             distance = "—" if result.distance is None else f"{result.distance:.4f}"
             if result.distance is None:
@@ -89,6 +98,7 @@ class PracticeResults(QWidget):
                 item = QTableWidgetItem(value)
                 if col in (2, 3):
                     item.setSizeHint(QSize(metrics.horizontalAdvance(value) + 28, metrics.height() + 8))
+                if col < 4:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 if col == 2:
                     item.setBackground(QColor(PROGRESS_COLORS[key]))
