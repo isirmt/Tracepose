@@ -186,6 +186,8 @@ class SeekTimeline(ClipTimeline):
     """Thumbnail timeline with slider-compatible seeking and no range handles."""
 
     valueChanged = pyqtSignal(int)
+    seekStarted = pyqtSignal()
+    seekFinished = pyqtSignal(int)
 
     def __init__(self, parent=None, *, compact=False):
         super().__init__(parent, selectable=False)
@@ -239,6 +241,7 @@ class SeekTimeline(ClipTimeline):
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self.duration:
             self.dragging = "seek"
+            self.seekStarted.emit()
             self.setValue(self._time(event.position().x()))
             event.accept()
 
@@ -248,8 +251,10 @@ class SeekTimeline(ClipTimeline):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton:
+        if event.button() == Qt.MouseButton.LeftButton and self.dragging == "seek":
+            self.setValue(self._time(event.position().x()))
             self.dragging = None
+            self.seekFinished.emit(self.position)
 
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right) and self.duration:

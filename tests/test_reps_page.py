@@ -2,6 +2,7 @@ import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from PyQt6.QtWidgets import QApplication, QLabel, QPushButton
 from PyQt6.QtCore import QPoint, Qt
@@ -69,8 +70,39 @@ class RepsPageTest(unittest.TestCase):
                 QTest.qWait(20)
             self.assertTrue(page.timeline.frames)
             self.assertGreater(page.timeline.maximum(), 0)
+            QTest.mousePress(page.timeline, Qt.MouseButton.LeftButton,
+                             pos=QPoint(page.timeline.width() // 3, page.timeline.height() // 2))
+            self.assertFalse(page.player.isPlaying())
+            QTest.qWait(120)
+            held_position = page.player.position()
+            QTest.qWait(120)
+            self.assertEqual(page.player.position(), held_position)
+            QTest.mouseRelease(page.timeline, Qt.MouseButton.LeftButton,
+                               pos=QPoint(page.timeline.width() // 3, page.timeline.height() // 2))
+            self.assertTrue(page.player.isPlaying())
             page.player.pause()
             QTest.mouseClick(page.timeline, Qt.MouseButton.LeftButton,
                              pos=QPoint(page.timeline.width() // 2, page.timeline.height() // 2))
             self.assertAlmostEqual(page.player.position(), page.timeline.maximum() // 2, delta=150)
+            self.assertFalse(page.player.isPlaying())
+            window.close()
+
+    def test_drag_coalesces_seeks_and_applies_release_position(self):
+        with TemporaryDirectory() as folder:
+            window = MainWindow(AppState(Path(folder)))
+            page = window.pages[Page.REPS]
+            timeline = page.timeline
+            timeline.resize(420, 44)
+            timeline.setMaximum(10000)
+            with patch.object(page.player, "setPosition") as seek:
+                QTest.mousePress(timeline, Qt.MouseButton.LeftButton, pos=QPoint(110, 20))
+                QTest.mouseMove(timeline, QPoint(210, 20))
+                QTest.mouseMove(timeline, QPoint(310, 20))
+                self.assertEqual(seek.call_count, 1)
+                QTest.qWait(60)
+                self.assertEqual(seek.call_args.args[0], 7500)
+                QTest.mouseMove(timeline, QPoint(350, 20))
+                QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, pos=QPoint(350, 20))
+                self.assertEqual(seek.call_args.args[0], 8500)
+                self.assertFalse(page.seek_timer.isActive())
             window.close()
