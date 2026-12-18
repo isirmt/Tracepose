@@ -16,7 +16,7 @@ from core.motion_tracker import MotionTracker
 from core.practice import rep_encouragement
 from core.score_history import ScoreHistory
 from core.routine_validation import routine_problem
-from core.squat import SquatTracker
+from core.squat import SquatDetector, SquatTracker
 from models.app_state import AppState
 from ui.camera_preview import CameraPreview
 from ui.feet_visibility_warning import FeetVisibilityWarning
@@ -26,6 +26,7 @@ from ui.routine_demo import RoutineDemo
 from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 from ui.routes import Page
 from views.practice_results import PracticeResults
+from views.practice_review import PracticeReview, ReviewClips
 from views.reps_page import rep_clips
 
 
@@ -46,9 +47,14 @@ class PatientPage(QWidget):
         self.practice = QWidget()
         self.practice.setObjectName("squatPractice")
         self.results = PracticeResults()
+        self.review = PracticeReview()
+        self.recordings = ReviewClips()
         self.stack.addWidget(self.selection)
         self.stack.addWidget(self.practice)
         self.stack.addWidget(self.results)
+        self.stack.addWidget(self.review)
+        self.results.review.clicked.connect(self.open_review)
+        self.review.back.clicked.connect(self.close_review)
         self.results.choose.clicked.connect(self.clear_selection)
         self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
@@ -87,6 +93,7 @@ class PatientPage(QWidget):
         videos = QHBoxLayout()
         self.demo = RoutineDemo()
         self.camera_preview = CameraPreview()
+        self.camera_preview.live_frame.connect(self.capture_frame)
         self.camera_preview.sample.connect(self.on_sample)
         self.camera_preview.unavailable.connect(self.unavailable)
         self.camera_preview.status.setWordWrap(True)
@@ -179,6 +186,8 @@ class PatientPage(QWidget):
         self.thumbnail_tasks.pop(generation, None)
 
     def clear_selection(self):
+        self.review.clear()
+        self.recordings = ReviewClips()
         self.items.blockSignals(True)
         self.items.clearSelection()
         self.items.setCurrentRow(-1)
@@ -204,6 +213,7 @@ class PatientPage(QWidget):
         selected = self.items.selectedItems()
         if not selected:
             return
+        self.recordings = ReviewClips()
         self.release_worker()
         self.tracker = None
         self.completed = 0
@@ -275,6 +285,11 @@ class PatientPage(QWidget):
         if self.phase == "running" and self.completed and self.completed >= self.target.value():
             self.finish()
 
+    def capture_frame(self, ms, rgb):
+        if self.phase == "running" and self.tracker is not None:
+            window = getattr(self.tracker, "max_ms", SquatDetector.MAX_REP_MS)
+            self.recordings.capture(ms, rgb, window)
+
     def on_sample(self, ms, result):
         self.feet_warning.on_sample(ms, result)
         if not self.camera_ready:
@@ -304,6 +319,7 @@ class PatientPage(QWidget):
         if self.phase != "running":
             return
         self.completed += 1
+        self.recordings.complete(self.completed, rep)
         self.update_count()
         if self.routine:
             self.feedback.setText(f"Comparing rep {self.completed}…")
@@ -317,6 +333,8 @@ class PatientPage(QWidget):
         self.assessments[number] = result
         self.progress.set_assessments(self.assessments, self.routine.dtw_threshold)
         threshold = self.routine.dtw_threshold
+        if result.distance is None or result.matched(threshold):
+            self.recordings.clips.pop(number, None)
         latest = max(self.assessments)
         score = self.assessments[latest].score(threshold)
         label = "Not evaluated" if score is None else f"{score}/100"
@@ -325,6 +343,7 @@ class PatientPage(QWidget):
         self.show_results_if_ready()
 
     def finish(self):
+        self.recordings.recent.clear()
         self.phase = "finishing"
         self.tracker = None
         self.demo.player.stop()
@@ -341,6 +360,14 @@ class PatientPage(QWidget):
         self.results.display(self.routine, ordered, self.target.value(), self.history)
         self.release_worker()
         self.camera_ready = False
+        self.stack.setCurrentWidget(self.results)
+
+    def open_review(self):
+        self.review.display(self.routine, self.recordings.clips)
+        self.stack.setCurrentWidget(self.review)
+
+    def close_review(self):
+        self.review.clear()
         self.stack.setCurrentWidget(self.results)
 
     def unavailable(self):

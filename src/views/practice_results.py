@@ -43,9 +43,17 @@ class PracticeResults(QWidget):
         layout.addWidget(self.note)
         buttons = QHBoxLayout()
         self.choose = Button("Choose another")
+        self.review = Button("Review above limit")
+        self.review.hide()
+        self.review.setStyleSheet(
+            "QPushButton { background-color: #b45309; border: none; color: white; }"
+            "QPushButton:hover { background-color: #92400e; }"
+        )
         self.retry = Button("Try again")
         self.retry.setObjectName("primaryButton")
         buttons.addWidget(self.choose)
+        buttons.addStretch()
+        buttons.addWidget(self.review)
         buttons.addStretch()
         buttons.addWidget(self.retry)
         layout.addLayout(buttons)
@@ -53,6 +61,7 @@ class PracticeResults(QWidget):
     def display(self, routine, results, target_reps, history):
         threshold = routine.dtw_threshold
         summary = summarize(results, threshold)
+        self.review.setVisible(summary.missed > 0)
         status = "Target reached" if len(results) == target_reps else "Ended early"
         self.title.setText(f"{status}  ·  {routine.name}")
         rate = "—" if summary.rate is None else f"{summary.rate:.0%}"
