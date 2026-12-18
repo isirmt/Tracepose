@@ -65,6 +65,7 @@ class PatientPage(QWidget):
         self.results.review.clicked.connect(self.open_review)
         self.review.back.clicked.connect(self.close_review)
         self.results.choose.clicked.connect(self.clear_selection)
+        self.results.home.clicked.connect(lambda: navigate(Page.HOME))
         self.results.retry.clicked.connect(lambda: self.select_routine(self.target.value()))
 
         layout = QVBoxLayout(self)

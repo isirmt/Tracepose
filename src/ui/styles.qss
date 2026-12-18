@@ -193,7 +193,7 @@ QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }
 
-QPushButton#undoRepButton {
+QPushButton#undoRepButton, QPushButton#homeButton {
     padding: 0;
 }
 
