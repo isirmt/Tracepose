@@ -306,3 +306,26 @@ QLabel#practiceSummary {
     padding: 16px;
     border-radius: 8px;
 }
+
+QLabel#resultComment {
+    color: #333;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+QLabel#resultReviewHeading {
+    color: #333;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QPushButton#reviewRepThumbnail {
+    background-color: #e2e8eb;
+    border: none;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+QPushButton#reviewRepThumbnail:hover {
+    background-color: #cbd5db;
+}

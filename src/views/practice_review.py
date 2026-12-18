@@ -99,11 +99,14 @@ class PracticeReview(QWidget):
             controls.addWidget(widget)
         layout.addLayout(controls)
 
-    def display(self, routine, clips):
+    def display(self, routine, clips, selected=-1):
         self.clips = clips
         self.selector.clear()
         for number in sorted(clips):
             self.selector.addItem(f"Your rep {number}  ·  Above limit", number)
+        index = self.selector.findData(selected)
+        if index >= 0:
+            self.selector.setCurrentIndex(index)
         self.demo.select(routine)
         self.slider.set_source(routine.video_path if routine else None)
         self.update_duration()

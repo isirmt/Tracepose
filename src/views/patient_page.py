@@ -62,7 +62,7 @@ class PatientPage(QWidget):
         self.stack.addWidget(self.practice)
         self.stack.addWidget(self.results)
         self.stack.addWidget(self.review)
-        self.results.review.clicked.connect(self.open_review)
+        self.results.reviewRequested.connect(self.open_review)
         self.review.back.clicked.connect(self.close_review)
         self.results.choose.clicked.connect(self.clear_selection)
         self.results.home.clicked.connect(lambda: navigate(Page.HOME))
@@ -426,13 +426,13 @@ class PatientPage(QWidget):
             if item.data(Qt.ItemDataRole.UserRole) == self.routine.routine_id:
                 self.update_routine_chart(item, self.history.scores)
                 break
-        self.results.display(self.routine, ordered, self.target.value(), self.history)
+        self.results.display(self.routine, ordered, self.target.value(), self.history, self.recordings.clips)
         self.release_worker()
         self.camera_ready = False
         self.stack.setCurrentWidget(self.results)
 
-    def open_review(self):
-        self.review.display(self.routine, self.recordings.clips)
+    def open_review(self, number=-1):
+        self.review.display(self.routine, self.recordings.clips, selected=number)
         self.stack.setCurrentWidget(self.review)
 
     def close_review(self):
