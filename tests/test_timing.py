@@ -11,6 +11,7 @@ from core.dtw import calculate_dtw
 from core.pose_sequence import video_results
 from core.timing import measured
 from PyQt6.QtGui import QImage
+from ui.clip_timeline import FrameTask
 from ui.pose_preview import PoseWorker
 
 
@@ -61,6 +62,17 @@ class TimingTest(unittest.TestCase):
         self.assertEqual(report["parameters"]["capture_span_ms"], 50)
         self.assertEqual(report["stages"]["pose_inference"]["calls"], 2)
         self.assertEqual(report["stages"]["color_conversion"]["calls"], 2)
+
+    @patch("ui.clip_timeline.cv2.VideoCapture")
+    def test_timeline_counts_attempts_and_successes(self, capture):
+        video = capture.return_value
+        video.get.side_effect = [50, 25]
+        video.read.side_effect = [(True, np.zeros((4, 6, 3), np.uint8))] * 9 + [(False, None)]
+        FrameTask(1, "test").run()
+        report = json.loads(next(self.folder.glob("*.json")).read_text())
+        self.assertEqual(report["parameters"]["estimated_duration_ms"], 2000)
+        self.assertEqual(report["parameters"]["thumbnails"], 9)
+        self.assertEqual(report["stages"]["seek_decode"]["calls"], 10)
 
     def test_write_failure_preserves_original_error(self):
         with patch("core.timing._save") as save:

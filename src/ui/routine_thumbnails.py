@@ -7,6 +7,7 @@ from PyQt6.QtCore import QObject, QRunnable, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QImage, QPainter, QPainterPath, QPixmap
 
 from core.pose_sequence import PoseSequence
+from core.timing import measured, parameters, stage
 
 
 def square_thumbnail(image, size=72, radius=8):
@@ -74,10 +75,13 @@ class ThumbnailTask(QRunnable):
         self.routines = routines
         self.signals = ThumbnailSignals()
 
+    @measured("routine_thumbnails")
     def run(self):
         try:
+            parameters(routines=len(self.routines), clips=sum(len(clips) for _, clips in self.routines))
             for routine, clips in self.routines:
-                image = checkpoint_thumbnail(routine, clips)
+                with stage("checkpoint"):
+                    image = checkpoint_thumbnail(routine, clips)
                 if image is not None:
                     self.signals.ready.emit(self.generation, routine.routine_id, image)
         finally:

@@ -1,6 +1,9 @@
 """Thumbnail timeline for choosing a single video interval."""
 
 import atexit
+from math import isfinite
+
+from core.timing import measured, parameters, stage
 
 import cv2
 from PyQt6.QtCore import QObject, QPointF, QRunnable, QRectF, QThreadPool, Qt, pyqtSignal
@@ -29,24 +32,31 @@ class FrameTask(QRunnable):
         self.path = path
         self.signals = FrameSignals()
 
+    @measured("timeline_thumbnails")
     def run(self):
         images = []
         capture = cv2.VideoCapture(str(self.path))
         try:
             count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
             if capture.isOpened() and count > 0:
+                fps = capture.get(cv2.CAP_PROP_FPS)
+                parameters(frames=count, fps=fps if isfinite(fps) and fps > 0 else None,
+                           estimated_duration_ms=round(count * 1000 / fps) if isfinite(fps) and fps > 0 else None)
                 for index in range(10):
-                    capture.set(cv2.CAP_PROP_POS_FRAMES, round((count - 1) * index / 9))
-                    ok, frame = capture.read()
+                    with stage("seek_decode"):
+                        capture.set(cv2.CAP_PROP_POS_FRAMES, round((count - 1) * index / 9))
+                        ok, frame = capture.read()
                     if not ok:
                         continue
                     rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                     height, width = rgb.shape[:2]
+                    parameters(width=width, height=height)
                     image = QImage(rgb.data, width, height, rgb.strides[0], QImage.Format.Format_RGB888)
                     images.append(image.copy())
         except (cv2.error, OSError, ValueError):
             images = []
         finally:
+            parameters(thumbnails=len(images))
             capture.release()
             self.signals.ready.emit(self.generation, images)
 
