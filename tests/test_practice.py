@@ -1,6 +1,7 @@
 import json
 import shutil
 import unittest
+import numpy as np
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -158,6 +159,41 @@ class PracticeTests(unittest.TestCase):
         empty.record_session([None])
         self.assertEqual(empty.scores, [80, 81.5, 81.5])
         self.assertEqual(ScoreHistory(directory, "other").scores, [])
+
+    def test_review_only_above_limit_and_clear_on_retry(self):
+        self.publish(target=4)
+        self.start()
+        page = self.page
+        for number, knee in enumerate((1., 0., 1., 0.), 1):
+            for y in [0.5] * 20 + [0.6] * 15 + [0.5] * 10:
+                frame = np.full((48, 64, 3), number * 50, dtype=np.uint8)
+                page.camera_preview.live_frame.emit(self.now + 50, frame)
+                self.feed([y], knee=knee, missing=number == 4)
+        self.wait_for(lambda: page.phase == "results")
+        self.assertTrue(page.results.review.isVisible())
+        self.assertEqual(sorted(page.recordings.clips), [1, 3])
+        page.results.review.click()
+        review = page.review
+        self.assertIs(page.stack.currentWidget(), review)
+        self.wait_for(lambda: review.slider.maximum() > 0 and not review.demo.video.image.isNull())
+        review.play.click()
+        self.assertFalse(review.demo.player.isPlaying())
+        for index, number in enumerate((1, 3)):
+            review.selector.setCurrentIndex(index)
+            self.assertEqual(review.selector.currentData(), number)
+            review.slider.setValue(review.slider.maximum() // 2)
+            self.assertEqual(review.patient.image.pixelColor(0, 0).red(), number * 50)
+        review.back.click()
+        self.assertIs(page.stack.currentWidget(), page.results)
+        self.assertTrue(review.patient.image.isNull())
+        page.results.retry.click()
+        self.assertFalse(page.recordings.clips)
+        self.feed([0.5])
+        self.wait_for(lambda: page.phase == "running")
+        self.squat()
+        page.finish()
+        self.wait_for(lambda: page.phase == "results")
+        self.assertTrue(page.results.review.isHidden())
 
     def test_target_and_ordered_results(self):
         self.publish()
