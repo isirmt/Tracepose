@@ -1,13 +1,28 @@
 """Bottom sheet with the per-repetition results of the current session."""
 
-from PyQt6.QtCore import Qt
+import csv
+import re
+from datetime import datetime
+from pathlib import Path
+
+from PyQt6.QtCore import QStandardPaths, Qt
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QFrame, QHeaderView, QHBoxLayout, QLabel, QTableWidget,
+    QAbstractItemView, QFileDialog, QFrame, QHeaderView, QHBoxLayout, QLabel, QMessageBox, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from ui.button import Button
+from core.practice_csv import export_practice_csv
+
+
+def export_filename(name, recorded_at):
+    safe_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")[:60].rstrip(" .") or "routine"
+    try:
+        timestamp = datetime.fromisoformat(recorded_at.replace("Z", "+00:00")).astimezone()
+    except (AttributeError, TypeError, ValueError):
+        timestamp = datetime.now().astimezone()
+    return f"practice_{safe_name}_{timestamp:%Y-%m-%d_%H-%M-%S}.csv"
 
 
 class ResultDetails(QWidget):
@@ -26,6 +41,10 @@ class ResultDetails(QWidget):
         title.setObjectName("saveProgressTitle")
         header.addWidget(title)
         header.addStretch()
+        self.export = Button("Export CSV")
+        self.export.set_icon("arrow-down-to-line")
+        self.export.clicked.connect(self.export_csv)
+        header.addWidget(self.export)
         self.close_button = Button()
         self.close_button.setObjectName("closeDetailButton")
         self.close_button.setFixedSize(40, 40)
@@ -47,9 +66,12 @@ class ResultDetails(QWidget):
         layout.addWidget(self.panel)
         self.hide()
 
-    def set_results(self, results, threshold):
-        self.table.setRowCount(len(results))
-        for row, result in enumerate(results):
+    def set_results(self, results, threshold, *, routine=None, target_reps=None, recorded_at=None):
+        self.results = list(results)
+        self.routine, self.target_reps, self.recorded_at = routine, target_reps, recorded_at
+        self.export.setEnabled(routine is not None)
+        self.table.setRowCount(len(self.results))
+        for row, result in enumerate(self.results):
             status = "Not evaluated" if result.distance is None else (
                 "Matched" if result.matched(threshold) else "Above limit")
             score = result.score(threshold)
@@ -60,8 +82,24 @@ class ResultDetails(QWidget):
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter if column < 4 else
                                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
                 self.table.setItem(row, column, item)
-        self.table.setColumnHidden(4, not any(result.reason.strip() for result in results))
+        self.table.setColumnHidden(4, not any(result.reason.strip() for result in self.results))
         self.table.scrollToTop()
+
+    def export_csv(self):
+        if self.routine is None:
+            return
+        directory = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+        filename = export_filename(self.routine.name, self.recorded_at)
+        path, _ = QFileDialog.getSaveFileName(self, "Export practice results", str(Path(directory) / filename),
+                                              "CSV files (*.csv)")
+        if not path:
+            return
+        if not Path(path).suffix:
+            path += ".csv"
+        try:
+            export_practice_csv(path, self.routine, self.results, self.target_reps, self.recorded_at)
+        except (OSError, UnicodeError, csv.Error) as error:
+            QMessageBox.warning(self, "Export failed", f"Could not export the CSV: {error}")
 
     def open_sheet(self):
         self.setGeometry(self.parentWidget().rect())

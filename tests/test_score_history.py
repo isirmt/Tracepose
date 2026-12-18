@@ -25,6 +25,7 @@ class ScoreHistoryTests(unittest.TestCase):
                 session = db.execute("SELECT id, routine, recorded_at, target_reps, threshold, score_version, average_score, history_id FROM practice_sessions").fetchone()
                 self.assertEqual(session[1], "demo")
                 self.assertTrue(session[2].endswith("Z"))
+                self.assertEqual(session[2], history.session_recorded_at)
                 self.assertEqual(session[3:6], (5, .3, "quadratic_v1"))
                 self.assertEqual(session[6], history.average)
                 self.assertIsNotNone(session[7])

@@ -1,5 +1,10 @@
 import unittest
+import csv
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from datetime import datetime
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QPushButton
@@ -7,6 +12,7 @@ from PyQt6.QtTest import QTest
 
 from core.practice import Assessment
 from views.practice_results import PracticeResults
+from ui.result_details import export_filename
 
 
 class PracticeResultsTests(unittest.TestCase):
@@ -75,3 +81,42 @@ class PracticeResultsTests(unittest.TestCase):
         QTest.keyClick(page.details.close_button, Qt.Key.Key_Escape)
         self.assertFalse(page.details.isVisible())
         page.close()
+
+    def test_export_current_session_csv_and_cancel(self):
+        page = PracticeResults()
+        routine = SimpleNamespace(routine_id="demo", name="運動", dtw_threshold=0.3)
+        history = SimpleNamespace(average=50, previous_best=None, scores=[50],
+                                  session_recorded_at="2026-12-18T10:30:00.000Z")
+        page.display(routine, [Assessment(.12345678), Assessment(None, "=missing")], 3, history)
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "result.csv"
+            with patch("ui.result_details.QFileDialog.getSaveFileName", return_value=(str(path), "CSV")) as dialog:
+                page.details.export.click()
+            local = datetime.fromisoformat(history.session_recorded_at.replace("Z", "+00:00")).astimezone()
+            self.assertEqual(Path(dialog.call_args.args[2]).name, f"practice_運動_{local:%Y-%m-%d_%H-%M-%S}.csv")
+            with path.open(encoding="utf-8-sig", newline="") as file:
+                rows = list(csv.DictReader(file))
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["routine_name"], "運動")
+            self.assertEqual(rows[0]["recorded_at_utc"], history.session_recorded_at)
+            self.assertEqual(rows[0]["dtw_distance"], "0.12345678")
+            self.assertEqual(rows[0]["target_reps"], "3")
+            self.assertEqual(rows[1]["result"], "Not evaluated")
+            self.assertEqual(rows[1]["dtw_distance"], "")
+            self.assertEqual(rows[1]["reason"], "'=missing")
+            with patch("ui.result_details.QFileDialog.getSaveFileName", return_value=("", "")):
+                page.details.export.click()
+            self.assertTrue(path.exists())
+            with patch("ui.result_details.QFileDialog.getSaveFileName", return_value=(str(path), "CSV")), \
+                    patch("ui.result_details.export_practice_csv", side_effect=OSError("disk full")), \
+                    patch("ui.result_details.QMessageBox.warning") as warning:
+                page.details.export.click()
+            warning.assert_called_once()
+        page.close()
+
+    def test_export_filename_handles_unsafe_names(self):
+        filename = export_filename(' 運動:テスト? ', '2026-12-18T10:30:00Z')
+        self.assertTrue(filename.startswith('practice_運動_テスト_'))
+        self.assertTrue(filename.endswith('.csv'))
+        self.assertNotIn('/', filename)
+        self.assertNotIn(':', filename)

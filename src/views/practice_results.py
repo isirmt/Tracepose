@@ -75,7 +75,9 @@ class PracticeResults(QWidget):
 
     def display(self, routine, results, target_reps, history, clips=None):
         self.details.hide()
-        self.details.set_results(results, routine.dtw_threshold)
+        self.details.set_results(results, routine.dtw_threshold, routine=routine,
+                                 target_reps=target_reps,
+                                 recorded_at=getattr(history, "session_recorded_at", None))
         self.score.set_score(history.average)
         self.score.set_results(results, routine.dtw_threshold)
         self.score.setAccessibleName(
