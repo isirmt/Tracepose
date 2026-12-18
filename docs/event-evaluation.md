@@ -38,6 +38,7 @@ detect は全フレームを Auto で処理し、目標回数では停止しな�
 - events.csv は許容幅ごとの TP（対応）、FP（余分）、FN（見逃し）を記録する。IDは各CSVのデータ行を1から数えた番号。許容幅以内の完了時刻を1対1で対応させ、対応数最大、次に絶対誤差合計最小を選ぶ。
 - summary.csv は各許容幅での件数、Precision、Recall、F1、対応分の開始・終了の平均絶対誤差と終了時刻の平均符号付き誤差を示す。誤差は検出−正解で、正なら遅い。分母0は空欄。開始時刻には検出器の予備区間、終了には姿勢保持確認が含まれる。表示遅延は測定しない。
 - 主評価を±500 msとする場合、±250、±1000 msも感度分析として併記できる。任意の幅は `& $py -m core.event_eval score $out --ms 200 500` で変更できる。再推論は不要。
+
 ## Processing times
 
 Run the app or event evaluation as usual. Each completed top-level operation writes
@@ -59,3 +60,21 @@ Existing event CSV outputs retain their original behavior.
 - `status` records completion or an exception escaping the operation. A successful
   measurement can include an unscorable repetition. Reports are written on exit
   from each operation and may be lost if the process is killed.
+
+### マージ後の計測区間
+
+| operation | 計測範囲と集計時の注意 |
+| --- | --- |
+| export_clip | FFmpeg 起動要求から終了通知まで。切り出し指定長を duration_ms に記録する。 |
+| create_template / combine_templates | 前者は各動画の解析、後者は複数回の統合・動画コピー・登録・レポート作成。template_created と published で保存結果を確認する。 |
+| average_reps | 統合時の子計測。反復数を N とすると pairwise_dtw は N² 組、closest_dtw は N 組の合計。各区間の calls はバッチ数。 |
+| timeline_thumbnails / routine_thumbnails | タイムライン用のシーク・デコードと、一覧用の代表画像取得。バックグラウンドで実行する。 |
+| camera / live_preview | 前者は推論ワーカー、後者は画面側の変換・ミラー表示準備。capture_span_ms は推論対象の先頭と末尾の時刻差。queue_full は待ち行列が満杯で受け付けなかったフレーム数。 |
+| practice | 練習開始から終了要求まで。track は判定、review_capture は間引き判定を含む保存処理、review_clip は反復区間の切り出し。 |
+| practice_results | 採点が揃ってから履歴記録・グラフ更新・画面切替の呼び出し完了まで。parameters.assessment_wait_ms は終了処理後に採点が揃うまでの待ち時間で、elapsed_ms の外にある。 |
+| practice_review | 復習画面の滞在時間。decode_jpeg は患者側の画像を実際に読み直した回数と累積時間。 |
+| practice_csv | 結果 CSV の書き込み。保存先の選択時間は含まない。 |
+
+並行するワーカーの経過時間を合算すると重複する。画面側の計測は同期処理のみで、
+OS が実際に画面を描画するまでの遅延は含まない。カメラの last_timestamp_ms は
+単調時計の値なので、動画長や練習時間として使わない。

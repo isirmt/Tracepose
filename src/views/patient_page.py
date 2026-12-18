@@ -1,5 +1,6 @@
 """Free squat counting and routine-based practice with asynchronous DTW."""
 from collections.abc import Callable
+from time import perf_counter_ns
 
 from PyQt6.QtCore import QSize, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
@@ -8,7 +9,7 @@ from PyQt6.QtWidgets import (
     QSpinBox, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
-from core.timing import Measurement, stage
+from core.timing import Measurement, measured, parameters, stage
 from ui.button import BackButton, Button
 from ui.clickable_list import ClickableList
 from ui.line_chart import LineChart
@@ -348,7 +349,8 @@ class PatientPage(QWidget):
     def capture_frame(self, ms, rgb):
         if self.phase == "running" and self.tracker is not None:
             window = getattr(self.tracker, "max_ms", SquatDetector.MAX_REP_MS)
-            self.recordings.capture(ms, rgb, window)
+            with stage("review_capture", self.tracking_time):
+                self.recordings.capture(ms, rgb, window)
 
     def on_sample(self, ms, result):
         self.feet_warning.on_sample(ms, result)
@@ -381,7 +383,8 @@ class PatientPage(QWidget):
             return
         self.completed += 1
         self.end.setEnabled(True)
-        self.recordings.complete(self.completed, rep)
+        with stage("review_clip", self.tracking_time):
+            self.recordings.complete(self.completed, rep)
         self.update_count()
         if self.routine:
             self.worker.submit(self.completed, sequence)
@@ -412,26 +415,38 @@ class PatientPage(QWidget):
         self.demo.player.stop()
         self.end.hide()
         self.hint.setText("Finishing comparisons…")
+        self.wait_start = perf_counter_ns()
         self.show_results_if_ready()
 
     def show_results_if_ready(self):
         if self.phase != "finishing" or len(self.assessments) != self.completed:
             return
         self.phase = "results"
+        self.present_results((perf_counter_ns() - self.wait_start) / 1e6)
+
+    @measured("practice_results")
+    def present_results(self, wait_ms):
+        parameters(assessment_wait_ms=wait_ms, repetitions=self.completed, target=self.target.value(),
+                   review_clips=len(self.recordings.clips), history_entries=len(self.history.scores))
         ordered = [self.assessments[i] for i in range(1, self.completed + 1)]
-        self.history.record_session(
-            (a.score(self.routine.dtw_threshold) for a in ordered),
-            assessments=ordered, target_reps=self.target.value(), threshold=self.routine.dtw_threshold,
-        )
+        with stage("record_session"):
+            self.history.record_session(
+                (a.score(self.routine.dtw_threshold) for a in ordered),
+                assessments=ordered, target_reps=self.target.value(), threshold=self.routine.dtw_threshold,
+            )
+        parameters(history_available=self.history.available)
         for index in range(self.items.count()):
             item = self.items.item(index)
             if item.data(Qt.ItemDataRole.UserRole) == self.routine.routine_id:
-                self.update_routine_chart(item, self.history.scores)
+                with stage("update_chart"):
+                    self.update_routine_chart(item, self.history.scores)
                 break
-        self.results.display(self.routine, ordered, self.target.value(), self.history, self.recordings.clips)
+        with stage("prepare_display"):
+            self.results.display(self.routine, ordered, self.target.value(), self.history, self.recordings.clips)
         self.release_worker()
         self.camera_ready = False
-        self.stack.setCurrentWidget(self.results)
+        with stage("switch_page"):
+            self.stack.setCurrentWidget(self.results)
 
     def open_review(self, number=-1):
         self.review.display(self.routine, self.recordings.clips, selected=number)

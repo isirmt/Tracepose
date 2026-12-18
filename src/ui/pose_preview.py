@@ -18,8 +18,8 @@ from ui.button import Button
 from ui.clip_timeline import SeekTimeline
 from ui.rounded_preview import RoundedPreview
 
-from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
-from core.timing import measured, parameters, stage
+from core.mediapipe_skeleton_extractor import MODEL, detect_rgb, image_joints, video_detector
+from core.timing import Measurement, measured, parameters, stage
 from core.motion_profile import JOINT_NAMES, PROFILE_VERSION, extract_motion_profile
 from core.pose_sequence import PoseSequence, SequenceBuilder, video_results
 from models.app_state import Routine
@@ -67,17 +67,23 @@ class PoseWorker(QThread):
     @measured("camera")
     def live(self, detector):
         last = -1
+        first = None
+        parameters(model=MODEL.name)
         while not self.isInterruptionRequested():
             try:
                 image, timestamp = self.frames.get(timeout=0.05)
             except Empty:
                 continue
-            image = image.convertToFormat(QImage.Format.Format_RGB888)
-            raw = image.constBits().asstring(image.sizeInBytes())
-            rows = np.frombuffer(raw, np.uint8).reshape(image.height(), image.bytesPerLine())
-            rgb = rows[:, :image.width()*3].copy().reshape(image.height(), image.width(), 3)
+            with stage("color_conversion"):
+                image = image.convertToFormat(QImage.Format.Format_RGB888)
+                raw = image.constBits().asstring(image.sizeInBytes())
+                rows = np.frombuffer(raw, np.uint8).reshape(image.height(), image.bytesPerLine())
+                rgb = rows[:, :image.width()*3].copy().reshape(image.height(), image.width(), 3)
             last = max(last + 1, timestamp)
-            parameters(width=image.width(), height=image.height(), last_timestamp_ms=last)
+            if first is None:
+                first = last
+            parameters(width=image.width(), height=image.height(), last_timestamp_ms=last,
+                       capture_span_ms=last - first)
             with stage("pose_inference"):
                 result = detect_rgb(detector, rgb, last)
             self.live_frame.emit(last, rgb)
@@ -87,6 +93,7 @@ class PoseWorker(QThread):
 
     @measured("review")
     def analyze(self, detector):
+        parameters(interrupted=False, cached_template=bool(self.template and self.template.is_file()))
         poses = []
         builder = None
         if self.template and self.template.is_file():
@@ -104,6 +111,7 @@ class PoseWorker(QThread):
             builder = SequenceBuilder()
         for timestamp, result, _ in video_results(self.path, detector):
             if self.isInterruptionRequested():
+                parameters(interrupted=True)
                 return
             poses.append(image_joints(result))
             if builder is not None:
@@ -153,12 +161,14 @@ class LivePreview(PoseView):
     def __init__(self):
         super().__init__()
         self.mirror_preview = True
+        self.preview_time = None
         self.worker = None
         self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self.submit)
 
     def start(self):
         self.total = self.detected = self.complete = self.received = 0
+        self.preview_time = Measurement("live_preview", mirrored=self.mirror_preview, queue_full=0)
         self.worker = PoseWorker()
         self.worker.preview.connect(self.render)
         self.worker.failed.connect(self.error)
@@ -170,8 +180,10 @@ class LivePreview(PoseView):
             return
         self.received += 1
         if self.worker.frames.full() and self.worker.isRunning():
+            self.preview_time.parameters["queue_full"] += 1
             return
-        image = frame.toImage()
+        with stage("to_image", self.preview_time):
+            image = frame.toImage()
         if image.isNull():
             return
         if self.worker.isRunning():
@@ -188,7 +200,8 @@ class LivePreview(PoseView):
         self.total += 1
         self.detected += bool(joints)
         self.complete += len(joints) == 12
-        self.display(rgb, joints)
+        with stage("render", self.preview_time):
+            self.display(rgb, joints)
         self.status.setText(f"Live | Joints {len(joints)}/12 | Detected {self.detected}/{self.total}"
                             f" analyzed | Received {self.received}")
 
@@ -205,6 +218,11 @@ class LivePreview(PoseView):
         if self.worker:
             self.worker.shutdown()
             self.worker = None
+        if self.preview_time is not None:
+            self.preview_time.parameters.update(received=self.received, rendered=self.total,
+                                                detected=self.detected, complete=self.complete)
+            self.preview_time.finish()
+            self.preview_time = None
         self.picture.clear()
         self.status.clear()
 

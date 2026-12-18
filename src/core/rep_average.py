@@ -5,6 +5,7 @@ import numpy as np
 
 from .motion_profile import extract_motion_profile
 from .pose_sequence import PoseSequence
+from .timing import measured, parameters, stage
 
 POINTS = 101  # 0% to 100% of one repetition
 # Positions in the 12 saved joints; the angle is measured at the middle one.
@@ -89,16 +90,20 @@ def _angles(pose):
     return np.stack(out, axis=-1)
 
 
+@measured("average_reps")
 def average_reps(sequences):
     """Return (template bytes, index of the repetition closest to the average)."""
     times = [s.timestamp_ms for s in sequences]
+    parameters(repetitions=len(times), input_frames=[len(t) for t in times],
+               durations_ms=[int(t[-1] - t[0]) for t in times], points=POINTS)
     local = [_resample(t, s.motion_vectors()) for t, s in zip(times, sequences)]
     pose = [_resample(t, s.pose) for t, s in zip(times, sequences)]
     confidence = [np.stack([np.interp(np.linspace(0, t[-1], POINTS), t, c)
                             for c in s.confidence.T], axis=1)
                   for t, s in zip(times, sequences)]
     # DTW reference: the repetition most similar to all the others.
-    pairs = [[_dtw(a, b) for b in local] for a in local]
+    with stage("pairwise_dtw"):
+        pairs = [[_dtw(a, b) for b in local] for a in local]
     base = int(np.argmin([sum(d for d, _ in row) for row in pairs]))
     paths = [path for _, path in pairs[base]]
     local = np.stack([_align(v, p) for v, p in zip(local, paths)])
@@ -113,7 +118,8 @@ def average_reps(sequences):
         stamps, mean_pose, confidence.mean(axis=0).astype(np.float32),
         np.isfinite(mean_pose).all(axis=2),
         dict(sequences[base].metadata, rep_count=len(sequences), duration_ms=duration), mean_local)
-    closest = int(np.argmin([_dtw(v, mean_local)[0] for v in local]))
+    with stage("closest_dtw"):
+        closest = int(np.argmin([_dtw(v, mean_local)[0] for v in local]))
     result.metadata["motion_profile"] = extract_motion_profile(result)
 
     # Extra information; PoseSequence.load ignores these arrays.
