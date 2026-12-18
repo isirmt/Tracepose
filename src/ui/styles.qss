@@ -319,6 +319,16 @@ QLabel#resultReviewHeading {
     font-weight: bold;
 }
 
+QLabel#resultReviewEmpty {
+    color: #64748b;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QLabel#resultReviewEmpty[allMatched="true"] {
+    color: #1f8070;
+}
+
 QPushButton#reviewRepThumbnail {
     background-color: #e2e8eb;
     border: none;

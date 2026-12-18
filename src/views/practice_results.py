@@ -2,7 +2,7 @@
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QIcon, QImage
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget
 
 from core.practice import encouragement
 from ui.button import Button
@@ -39,6 +39,8 @@ class PracticeResults(QWidget):
         self.chart = ScoreChart()
         layout.addWidget(self.chart, 1)
 
+        self.review_area = QStackedWidget()
+        self.review_area.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.review_section = QWidget()
         self.review_section.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         review_layout = QVBoxLayout(self.review_section)
@@ -51,7 +53,13 @@ class PracticeResults(QWidget):
         self.review_tiles = []
         self.more = None
         review_layout.addLayout(self.review_items)
-        layout.addWidget(self.review_section)
+        self.review_empty = QLabel()
+        self.review_empty.setObjectName("resultReviewEmpty")
+        self.review_empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.review_empty.setWordWrap(True)
+        self.review_area.addWidget(self.review_section)
+        self.review_area.addWidget(self.review_empty)
+        layout.addWidget(self.review_area)
 
         buttons = QHBoxLayout()
         self.choose = Button("Choose another")
@@ -98,7 +106,20 @@ class PracticeResults(QWidget):
         self.more = None
         missed = [number for number, result in enumerate(results, 1)
                   if result.distance is not None and not result.matched(threshold)]
-        self.review_section.setVisible(bool(missed))
+        height = (self.review_heading.sizeHint().height() + max(0, self.review_section.layout().spacing())
+                  + 80 + 4 + self.fontMetrics().height())
+        self.review_area.setFixedHeight(height)
+        if missed:
+            self.review_area.setCurrentWidget(self.review_section)
+        else:
+            all_matched = bool(results) and all(result.matched(threshold) for result in results)
+            self.review_empty.setText("All reps matched!" if all_matched else
+                                      "No above-limit reps. Some reps could not be evaluated." if results else
+                                      "No reps were evaluated.")
+            self.review_empty.setProperty("allMatched", all_matched)
+            self.review_empty.style().unpolish(self.review_empty)
+            self.review_empty.style().polish(self.review_empty)
+            self.review_area.setCurrentWidget(self.review_empty)
         for number in missed:
             tile = QWidget()
             tile.setFixedWidth(80)
