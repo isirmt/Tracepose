@@ -1,14 +1,15 @@
 from collections.abc import Callable
 from pathlib import Path
+import zipfile
 
 from PyQt6.QtCore import QStandardPaths, QThreadPool, Qt
 from PyQt6.QtGui import QIcon, QKeySequence
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QFileDialog, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QMessageBox, QVBoxLayout, QWidget,
+    QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel,
+    QListWidget, QListWidgetItem, QMessageBox, QVBoxLayout, QWidget,
 )
 
-from ui.button import BackButton, Button
+from ui.button import BackButton, Button, LinkButton
 from ui.confirmation_dialog import confirm
 from ui.page_title import PageTitle
 from ui.rounded_line_edit import RoundedLineEdit
@@ -16,6 +17,7 @@ from ui.routine_thumbnails import ThumbnailTask, square_thumbnail
 
 from models.app_state import AppState
 from core.routine_validation import routine_problem
+from core.routine_preset import export_presets, import_presets
 from ui.routes import Page
 from views.reps_page import rep_clips
 
@@ -65,6 +67,37 @@ class RoutineRow(QWidget):
         super().keyPressEvent(event)
 
 
+class PresetSelectionDialog(QDialog):
+    def __init__(self, routines, parent=None):
+        super().__init__(parent)
+        self.setObjectName("presetSelectionDialog")
+        self.setWindowTitle("Export routines")
+        self.resize(420, 360)
+        self.routines = list(routines)
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Select routines to export"))
+        self.items = QListWidget()
+        self.items.setObjectName("presetRoutineList")
+        self.items.setAccessibleName("Routines to export")
+        for routine in self.routines:
+            item = QListWidgetItem(routine.name, self.items)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked)
+        layout.addWidget(self.items)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        export_button = buttons.button(QDialogButtonBox.StandardButton.Save)
+        export_button.setText("Export")
+        export_button.setObjectName("primaryButton")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.items.itemChanged.connect(lambda _: buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(bool(self.selected())))
+        layout.addWidget(buttons)
+
+    def selected(self):
+        return [routine for index, routine in enumerate(self.routines)
+                if self.items.item(index).checkState() == Qt.CheckState.Checked]
+
+
 class DoctorPage(QWidget):
     def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
         super().__init__()
@@ -81,6 +114,7 @@ class DoctorPage(QWidget):
         register.set_icon("video")
         title = PageTitle("Doctor", icon="stethoscope")
         actions.addWidget(title)
+        self.preset_directory = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
         register.setObjectName("primaryButton")
         register.setMinimumHeight(72)
         register.clicked.connect(self.register)
@@ -100,6 +134,17 @@ class DoctorPage(QWidget):
         open_video.setToolTip("Register a routine from a video file on this computer (Ctrl+O)")
         open_video.clicked.connect(self.open_video)
         actions.addWidget(open_video)
+        separator = QLabel("or")
+        separator.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        actions.addWidget(separator)
+        self.import_button = Button("Import Routine (.zip)")
+        self.import_button.set_icon("arrow-up-from-line")
+        self.import_button.clicked.connect(self.import_preset)
+        actions.addWidget(self.import_button)
+        self.export_button = LinkButton("Export (.zip)")
+        self.export_button.setObjectName("presetExportLink")
+        self.export_button.clicked.connect(self.export_preset)
+        actions.addWidget(self.export_button, alignment=Qt.AlignmentFlag.AlignCenter)
         actions.addStretch()
         actions.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addLayout(actions, 2)
@@ -154,11 +199,13 @@ class DoctorPage(QWidget):
         self.items.clear()
         self.heading.setText(f"Registered routines ({len(self.state.routines)})")
         has_invalid = False
+        has_exportable = False
         for routine in self.state.routines:
             clips = rep_clips(routine, self.state.directory)
             reps = len(clips)
             problem = routine_problem(routine, clips)
             has_invalid |= bool(problem)
+            has_exportable |= not problem
             row = RoutineRow((lambda r=routine: self.view_reps(r)) if reps else None)
             row.setAccessibleName(f"View reps for {routine.name}" if reps else f"{routine.name}: no repetition videos")
             layout = QHBoxLayout(row)
@@ -206,12 +253,69 @@ class DoctorPage(QWidget):
             if clips:
                 thumbnails.append((routine, clips))
         self.remove_invalid.setVisible(has_invalid)
+        self.export_button.setEnabled(has_exportable)
         if thumbnails:
             task = ThumbnailTask(generation, thumbnails)
             self.thumbnail_tasks[generation] = task
             task.signals.ready.connect(self.thumbnail_ready)
             task.signals.finished.connect(self.thumbnail_finished)
             QThreadPool.globalInstance().start(task)
+
+    def import_preset(self):
+        filename, _ = QFileDialog.getOpenFileName(self, "Import routine presets", self.preset_directory,
+                                                  "Routine presets (*.zip)")
+        if not filename:
+            return
+        self.preset_directory = str(Path(filename).parent)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            count = import_presets(filename, self.state)
+        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            message = str(error)
+        else:
+            message = None
+        finally:
+            QApplication.restoreOverrideCursor()
+        if message is not None:
+            QMessageBox.warning(self, "Import failed", f"Could not import the preset: {message}")
+        else:
+            QMessageBox.information(self, "Import complete", f"Imported {count} routine(s).")
+
+    def export_preset(self):
+        routines = [routine for routine in self.state.routines
+                    if not routine_problem(routine, rep_clips(routine, self.state.directory))]
+        if not routines:
+            QMessageBox.information(self, "Export routines", "No valid routines are available to export.")
+            return
+        dialog = PresetSelectionDialog(routines, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        routines = dialog.selected()
+        if not routines:
+            return
+        filename, _ = QFileDialog.getSaveFileName(self, "Export routine presets",
+                                                  str(Path(self.preset_directory) / "routine-presets.zip"),
+                                                  "Routine presets (*.zip)")
+        if not filename:
+            return
+        path = Path(filename if Path(filename).suffix else filename + ".zip")
+        if str(path) != filename and path.exists():
+            if not confirm(self, "Replace preset?", f"Replace the existing file {path.name}?"):
+                return
+        self.preset_directory = str(path.parent)
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            export_presets(path, routines)
+        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as error:
+            message = str(error)
+        else:
+            message = None
+        finally:
+            QApplication.restoreOverrideCursor()
+        if message is not None:
+            QMessageBox.warning(self, "Export failed", f"Could not export the preset: {message}")
+        else:
+            QMessageBox.information(self, "Export complete", f"Exported {len(routines)} routine(s).")
 
     def thumbnail_ready(self, generation, routine_id, image):
         if generation != self.thumbnail_generation:

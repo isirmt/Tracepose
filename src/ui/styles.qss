@@ -41,6 +41,10 @@ QListWidget::item {
     outline: none;
 }
 
+QListWidget#presetRoutineList {
+    font-size: 16px;
+}
+
 QWidget#doctorRoutineRow {
     border-radius: 10px;
 }
@@ -118,6 +122,17 @@ QFrame#saveProgressPanel {
     border-top-right-radius: 18px;
 }
 
+QTableWidget#resultDetailsTable {
+    border: none;
+}
+
+QTableWidget#resultDetailsTable QHeaderView::section {
+    border: none;
+    background-color: #f6f7f9;
+    color: #333333;
+    padding: 6px;
+}
+
 QLabel#saveProgressTitle {
     color: #273849;
     font-size: 20px;
@@ -184,6 +199,17 @@ QPushButton#finishEarlyButton:disabled {
     border-color: #d5dce1;
 }
 
+QPushButton#presetExportLink {
+    background-color: transparent;
+    color: #333333;
+    border: none;
+    padding: 2px;
+}
+
+QPushButton#presetExportLink:disabled {
+    color: #8997a0;
+}
+
 QMessageBox QPushButton {
     border-radius: 18px;
     min-width: 72px;
@@ -193,8 +219,41 @@ QPushButton#markRepButton[needsRep="true"] {
     color: #b45309;
 }
 
-QPushButton#undoRepButton, QPushButton#homeButton, QPushButton#closeDetailButton {
+QPushButton#undoRepButton, QPushButton#homeButton, QPushButton#closeDetailButton,
+QPushButton#reviewPlaybackButton {
     padding: 0;
+}
+
+QPushButton#reviewRepSegment {
+    min-width: 0;
+    padding: 7px 3px;
+    border: 1px solid #9daab7;
+    border-radius: 0;
+    font-size: 13px;
+}
+
+QPushButton#reviewRepSegment[segment="middle"],
+QPushButton#reviewRepSegment[segment="last"] {
+    border-left: none;
+}
+
+QPushButton#reviewRepSegment[segment="first"] {
+    border-top-left-radius: 16px;
+    border-bottom-left-radius: 16px;
+}
+
+QPushButton#reviewRepSegment[segment="last"] {
+    border-top-right-radius: 16px;
+    border-bottom-right-radius: 16px;
+}
+
+QPushButton#reviewRepSegment[segment="only"] {
+    border-radius: 16px;
+}
+
+QPushButton#reviewRepSegment:checked {
+    background-color: #1f5966;
+    color: white;
 }
 
 QPushButton#backButton {
@@ -266,6 +325,17 @@ QMessageBox QPushButton#primaryButton {
     font-weight: normal;
 }
 
+QDialog#presetSelectionDialog QPushButton {
+    min-width: 80px;
+    border-radius: 18px;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+QDialog#presetSelectionDialog QPushButton#primaryButton {
+    border: 1px solid transparent;
+}
+
 QPushButton#doctorButton {
     border-radius: 0;
     border-top-left-radius: 64px;
@@ -317,6 +387,16 @@ QLabel#resultReviewHeading {
     color: #333;
     font-size: 16px;
     font-weight: bold;
+}
+
+QLabel#resultReviewEmpty {
+    color: #64748b;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QLabel#resultReviewEmpty[allMatched="true"] {
+    color: #1f8070;
 }
 
 QPushButton#reviewRepThumbnail {

@@ -55,6 +55,7 @@ class ResultDetails(QWidget):
         header.addWidget(self.close_button)
         body.addLayout(header)
         self.table = QTableWidget(0, 5)
+        self.table.setObjectName("resultDetailsTable")
         self.table.setHorizontalHeaderLabels(["Rep", "Distance", "Result", "Score", "Details"])
         self.table.verticalHeader().hide()
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)

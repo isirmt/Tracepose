@@ -58,7 +58,24 @@ class PracticeResultsTests(unittest.TestCase):
         page.display(routine, [Assessment(None)], 1, history)
         self.assertEqual(page.score.text(), "—")
         self.assertTrue(page.review_section.isHidden())
+        self.assertIn("could not be evaluated", page.review_empty.text())
         self.assertFalse(page.score.grab().isNull())
+        page.close()
+
+    def test_review_area_stays_same_height_when_all_reps_match(self):
+        page = PracticeResults()
+        routine = SimpleNamespace(dtw_threshold=0.3)
+        history = SimpleNamespace(average=80, previous_best=None, scores=[80])
+        page.resize(800, 650)
+        page.display(routine, [Assessment(.5)], 1, history, {1: []})
+        page.show()
+        QTest.qWait(20)
+        before = (page.review_area.height(), page.chart.geometry(), page.choose.geometry())
+        page.display(routine, [Assessment(.1)], 1, history)
+        QTest.qWait(20)
+        self.assertEqual(page.review_empty.text(), "All reps matched!")
+        self.assertEqual(page.review_empty.alignment(), Qt.AlignmentFlag.AlignCenter)
+        self.assertEqual((page.review_area.height(), page.chart.geometry(), page.choose.geometry()), before)
         page.close()
 
     def test_detail_sheet_shows_results_and_closes(self):

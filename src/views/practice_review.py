@@ -4,10 +4,10 @@ from bisect import bisect_right
 from collections import deque
 
 import cv2
-from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, QTimer
+from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
 from PyQt6.QtGui import QImage
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 from core.timing import Measurement, stage
 from ui.button import Button
@@ -47,21 +47,57 @@ class ReviewClips:
             self.recent.popleft()
 
 
+class ComparisonVideos(QWidget):
+    """Keep the playback control over the lower center of both videos."""
+
+    def __init__(self, demo, patient):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(demo, 1)
+        layout.addWidget(patient, 1)
+        self.play = Button(parent=self)
+        self.play.setObjectName("reviewPlaybackButton")
+        self.play.setFixedSize(52, 52)
+        self.play.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.play.move((self.width() - self.play.width()) // 2,
+                       max(0, self.height() - self.play.height() - 12))
+        self.play.raise_()
+
+
 class PracticeReview(QWidget):
     def __init__(self):
         super().__init__()
         self.review_time = None
         self.clips = {}
         self.demo = RoutineDemo()
+        self.demo_badge = QLabel("Demo", self.demo.video)
+        self.demo_badge.setObjectName("repBadge")
+        self.demo_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.demo_badge.move(12, 12)
+        self.demo_badge.raise_()
         self.patient = VideoPreview()
         self.frame_index = None
         self.patient.start_time.hide()
         self.patient.end_time.hide()
         self.selector = QComboBox()
         self.selector.currentIndexChanged.connect(self.select_rep)
+        self.segment_group = QButtonGroup(self)
+        self.segment_group.setExclusive(True)
+        self.segments = QWidget()
+        self.segments_layout = QHBoxLayout(self.segments)
+        self.segments_layout.setContentsMargins(0, 0, 0, 0)
+        self.segments_layout.setSpacing(0)
+        self.selection = QStackedWidget()
+        self.selection.addWidget(self.segments)
+        self.selection.addWidget(self.selector)
         self.caption = QLabel()
         self.back = Button("Back to results")
-        self.play = Button("Pause")
+        self.videos = ComparisonVideos(self.demo, self.patient)
+        self.play = self.videos.play
         self.play.clicked.connect(self.toggle)
         self.slider = SeekTimeline()
         self.slider.setRange(0, 0)
@@ -85,20 +121,16 @@ class PracticeReview(QWidget):
         title = QLabel("Review above limit")
         title.setObjectName("heading")
         layout.addWidget(title)
-        layout.addWidget(QLabel("Both videos start together at normal speed. The shorter one waits at the end."))
         labels = QHBoxLayout()
-        labels.addWidget(QLabel("Demo"), 1)
-        labels.addWidget(self.selector, 1)
+        labels.addStretch(1)
+        labels.addWidget(self.selection, 1)
         layout.addLayout(labels)
-        videos = QHBoxLayout()
-        videos.addWidget(self.demo, 1)
-        videos.addWidget(self.patient, 1)
-        layout.addLayout(videos, 1)
+        layout.addWidget(self.videos, 1)
         layout.addWidget(self.caption)
         layout.addWidget(self.slider)
         controls = QHBoxLayout()
-        for widget in (self.back, self.play):
-            controls.addWidget(widget)
+        controls.addWidget(self.back)
+        controls.addStretch()
         layout.addLayout(controls)
 
     def display(self, routine, clips, selected=-1):
@@ -107,16 +139,39 @@ class PracticeReview(QWidget):
                                        frames=sum(len(frames) for frames in clips.values()),
                                        durations_ms=[frames[-1][0] for frames in clips.values() if frames])
         self.clips = clips
-        self.selector.clear()
-        for number in sorted(clips):
-            self.selector.addItem(f"Your rep {number}  ·  Above limit", number)
-        index = self.selector.findData(selected)
-        if index >= 0:
-            self.selector.setCurrentIndex(index)
+        self._set_reps(sorted(clips), selected)
         self.demo.select(routine)
+        self.demo_badge.ensurePolished()
+        self.demo_badge.adjustSize()
+        self.demo_badge.raise_()
         self.slider.set_source(routine.video_path if routine else None)
         self.update_duration()
         self.set_playing(True)
+
+    def _set_reps(self, numbers, selected):
+        while self.segments_layout.count():
+            button = self.segments_layout.takeAt(0).widget()
+            if button:
+                self.segment_group.removeButton(button)
+                button.deleteLater()
+        with QSignalBlocker(self.selector):
+            self.selector.clear()
+            for number in numbers:
+                self.selector.addItem(f"#{number}", number)
+            index = self.selector.findData(selected)
+            self.selector.setCurrentIndex(index if index >= 0 else (0 if numbers else -1))
+        for index, number in enumerate(numbers if len(numbers) <= 10 else []):
+            button = Button(f"#{number}", rounded=False)
+            button.setObjectName("reviewRepSegment")
+            button.setProperty("segment", "only" if len(numbers) == 1 else
+                               "first" if index == 0 else "last" if index == len(numbers) - 1 else "middle")
+            button.setCheckable(True)
+            button.setAccessibleName(f"Review rep {number}")
+            button.clicked.connect(lambda checked=False, n=number: self.selector.setCurrentIndex(self.selector.findData(n)))
+            self.segment_group.addButton(button, number)
+            self.segments_layout.addWidget(button, 1)
+        self.selection.setCurrentWidget(self.selector if len(numbers) > 10 else self.segments)
+        self.select_rep()
 
     def stop_timing(self):
         if self.review_time is not None:
@@ -137,6 +192,10 @@ class PracticeReview(QWidget):
         self.patient.clear()
 
     def select_rep(self):
+        number = self.selector.currentData()
+        button = self.segment_group.button(number) if number is not None else None
+        if button:
+            button.setChecked(True)
         self.frame_index = None
         self.patient.clear()
         frames = self.clips.get(self.selector.currentData())
@@ -153,7 +212,10 @@ class PracticeReview(QWidget):
         self.set_playing(not self.timer.isActive())
 
     def set_playing(self, playing):
-        self.play.setText("Pause" if playing else "Play")
+        action = "Pause" if playing else "Play"
+        self.play.set_icon(action.lower(), 24)
+        self.play.setAccessibleName(action)
+        self.play.setToolTip(action)
         if playing:
             self.timer.start()
             if self.in_tail:

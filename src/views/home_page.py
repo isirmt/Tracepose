@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.button import Button
 from ui.page_title import PageTitle
+from ui.sky_panel import SkyPanel, time_period
 from models.app_state import AppState
 from ui.routes import Page
 
@@ -36,7 +37,14 @@ class HomePage(QWidget):
         doctor_button.set_icon("user-round-stethoscope", 24)
         doctor_button.setMinimumSize(150, 64)
         doctor_button.clicked.connect(lambda: navigate(Page.DOCTOR))
-        layout = QVBoxLayout(self)
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.sky = SkyPanel()
+        outer.addWidget(self.sky, 1)
+        self.content = QWidget()
+        outer.addWidget(self.content, 3)
+        layout = QVBoxLayout(self.content)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addSpacing(24)
         heading = QHBoxLayout()
@@ -58,5 +66,7 @@ class HomePage(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         hour = QTime.currentTime().hour()
-        greeting = "Good morning!" if 5 <= hour < 11 else "Good afternoon!" if 11 <= hour < 18 else "Good evening!"
+        period = time_period(hour)
+        greeting = {"morning": "Good morning!", "afternoon": "Good afternoon!", "evening": "Good evening!"}[period]
+        self.sky.set_hour(hour)
         self.greeting.label.setText(f"{greeting}\nLet's get moving today!")

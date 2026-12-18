@@ -248,8 +248,14 @@ class PracticeTests(unittest.TestCase):
         review = page.review
         self.assertIs(page.stack.currentWidget(), review)
         self.assertEqual(review.selector.currentData(), 3)
+        self.assertTrue(review.play.isVisible())
+        self.assertEqual(review.play.size().width(), review.play.size().height())
+        self.assertEqual(review.play.geometry().center().x(), review.videos.width() // 2 - 1)
+        self.assertGreater(review.play.geometry().center().y(), review.videos.height() // 2)
+        self.assertEqual(review.play.accessibleName(), "Pause")
         self.wait_for(lambda: review.slider.maximum() > 0 and not review.demo.video.image.isNull())
         review.play.click()
+        self.assertEqual(review.play.accessibleName(), "Play")
         self.assertFalse(review.demo.player.isPlaying())
         for index, number in enumerate((1, 3)):
             review.selector.setCurrentIndex(index)

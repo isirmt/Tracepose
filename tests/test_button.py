@@ -1,13 +1,25 @@
 import unittest
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtGui import QColor, QIcon, QPixmap
+from PyQt6.QtCore import QEvent, QPointF, QSize, Qt
+from PyQt6.QtGui import QColor, QEnterEvent, QIcon, QPixmap
 from PyQt6.QtWidgets import QApplication, QPushButton
 
-from ui.button import Button
+from ui.button import Button, LinkButton
 
 
 class ButtonIconTests(unittest.TestCase):
+    def test_link_underline_toggles_on_hover(self):
+        app = QApplication.instance() or QApplication([])
+        button = LinkButton("Export (.zip)")
+        button.setObjectName("presetExportLink")
+        button.setStyleSheet("QPushButton { font-size: 14px; } QPushButton#presetExportLink { color: #333; }")
+        self.assertTrue(button.font().underline())
+        point = QPointF(1, 1)
+        button.enterEvent(QEnterEvent(point, point, point))
+        self.assertFalse(button.font().underline())
+        button.leaveEvent(QEvent(QEvent.Type.Leave))
+        self.assertTrue(button.font().underline())
+
     def test_gap_increases_and_vertical_placement_matches_qt(self):
         app = QApplication.instance() or QApplication([])
         for direction in (Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft):
