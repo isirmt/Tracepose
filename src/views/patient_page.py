@@ -189,7 +189,7 @@ class PatientPage(QWidget):
             row_layout.addWidget(name, 1)
             row.chart = LineChart(background=None, empty_text="", show_x_labels=False,
                                   show_y_labels=False, show_grid=False,
-                                  compact=True, window=12)
+                                  compact=True, window=12, show_multiple_points=False)
             row.chart.setFixedSize(140, 54)
             policy = row.chart.sizePolicy()
             policy.setRetainSizeWhenHidden(True)

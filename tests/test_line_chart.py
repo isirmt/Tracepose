@@ -52,3 +52,11 @@ class LineChartTests(unittest.TestCase):
         self.assertNotIn('stroke="#e5eeec"', chart.svg())
         chart.show_grid = True
         self.assertEqual(chart.svg().count('stroke="#e5eeec"'), 6)
+
+    def test_points_can_be_hidden_except_for_a_single_value(self):
+        chart = LineChart(show_multiple_points=False)
+        chart.set_values([40])
+        self.assertEqual(chart.svg().count("<circle "), 1)
+        chart.set_values([40, 60])
+        self.assertNotIn("<circle ", chart.svg())
+        self.assertIn('stroke="#1f8070"', chart.svg())
