@@ -13,6 +13,7 @@ class VideoPreview(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(1, 1)
         self.image = QImage()
+        self.hold_last_frame = False
         self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self.receive_frame)
         self.start_time = QLabel(self)
@@ -39,6 +40,8 @@ class VideoPreview(QWidget):
         self._position_times()
 
     def receive_frame(self, frame):
+        if self.hold_last_frame and not frame.isValid():
+            return
         self.image = frame.toImage() if frame.isValid() else QImage()
         self.update()
 
