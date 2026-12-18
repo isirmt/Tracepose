@@ -187,8 +187,10 @@ class SeekTimeline(ClipTimeline):
 
     valueChanged = pyqtSignal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, compact=False):
         super().__init__(parent, selectable=False)
+        if compact:
+            self.setFixedHeight(44)
         self.setAccessibleName("Video playback position")
         self.setToolTip("Click or drag to seek. Use the arrow keys to move the playhead.")
         self._generation = 0

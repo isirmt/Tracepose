@@ -63,7 +63,7 @@ class RepsPage(QWidget):
         self.player.setVideoSink(video.sink)
         video_column = QVBoxLayout()
         video_column.addWidget(video, 1)
-        self.timeline = SeekTimeline()
+        self.timeline = SeekTimeline(compact=True)
         self.timeline.valueChanged.connect(self.player.setPosition)
         self.player.durationChanged.connect(self.timeline.setMaximum)
         self.player.positionChanged.connect(self.update_position)
