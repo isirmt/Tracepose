@@ -1,9 +1,9 @@
 QWidget#styledPage {
-    color: palette(window-text);
+    color: #333333;
 }
 
 QLabel {
-    color: palette(window-text);
+    color: #333333;
 }
 
 QLabel#heading {
