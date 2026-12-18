@@ -1,9 +1,21 @@
 """Thumbnail timeline for choosing a single video interval."""
 
+import atexit
+
 import cv2
-from PyQt6.QtCore import QObject, QPointF, QRunnable, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QObject, QPointF, QRunnable, QRectF, QThreadPool, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen
 from PyQt6.QtWidgets import QSizePolicy, QWidget
+
+
+def _wait_for_thumbnail_tasks():
+    # QRunnables must finish before Python tears down their signal objects.
+    pool = QThreadPool.globalInstance()
+    if pool is not None:
+        pool.waitForDone()
+
+
+atexit.register(_wait_for_thumbnail_tasks)
 
 
 class FrameSignals(QObject):
@@ -44,12 +56,13 @@ class ClipTimeline(QWidget):
     seekRequested = pyqtSignal(int)
     HANDLE = 10
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, selectable=True):
         super().__init__(parent)
         self.duration = 0
         self.start = self.end = self.position = 0
         self.frames = []
         self.dragging = None
+        self.selectable = selectable
         self.setMinimumHeight(88)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setAccessibleName("Video timeline; drag the left and right handles to select a repetition")
@@ -99,15 +112,16 @@ class ClipTimeline(QWidget):
                     source.setTop((source.height() - cropped_height) / 2)
                     source.setHeight(cropped_height)
                 painter.drawImage(target, frame, source)
-        start, end = self._x(self.start), self._x(self.end)
-        painter.fillRect(QRectF(left, track.top(), max(0, start - left), track.height()), QColor(18, 35, 43, 150))
-        painter.fillRect(QRectF(end, track.top(), max(0, right - end), track.height()), QColor(18, 35, 43, 150))
-        painter.setPen(QPen(QColor("#1f5966"), 3))
-        painter.drawRect(QRectF(start, track.top() + 1, max(0, end - start), track.height() - 2))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#1f5966"))
-        for x in (start, end):
-            painter.drawRoundedRect(QRectF(x - 5, track.top(), 10, track.height()), 4, 4)
+        if self.selectable:
+            start, end = self._x(self.start), self._x(self.end)
+            painter.fillRect(QRectF(left, track.top(), max(0, start - left), track.height()), QColor(18, 35, 43, 150))
+            painter.fillRect(QRectF(end, track.top(), max(0, right - end), track.height()), QColor(18, 35, 43, 150))
+            painter.setPen(QPen(QColor("#1f5966"), 3))
+            painter.drawRect(QRectF(start, track.top() + 1, max(0, end - start), track.height() - 2))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#1f5966"))
+            for x in (start, end):
+                painter.drawRoundedRect(QRectF(x - 5, track.top(), 10, track.height()), 4, 4)
         painter.setPen(QPen(QColor("white"), 2))
         painter.drawLine(QPointF(self._x(self.position), track.top()), QPointF(self._x(self.position), track.bottom()))
 
@@ -166,3 +180,79 @@ class ClipTimeline(QWidget):
         else:
             value = max(value, min(self.duration, self.start + 1))
             self.rangeChanged.emit(self.start, value)
+
+
+class SeekTimeline(ClipTimeline):
+    """Thumbnail timeline with slider-compatible seeking and no range handles."""
+
+    valueChanged = pyqtSignal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent, selectable=False)
+        self.setAccessibleName("Video playback position")
+        self.setToolTip("Click or drag to seek. Use the arrow keys to move the playhead.")
+        self._generation = 0
+        self._tasks = {}
+
+    def set_source(self, path):
+        self._generation += 1
+        self.frames = []
+        self.setValue(0)
+        self.setMaximum(0)
+        self.update()
+        if path:
+            task = FrameTask(self._generation, path)
+            self._tasks[self._generation] = task
+            task.signals.ready.connect(self._frames_ready)
+            QThreadPool.globalInstance().start(task)
+
+    def _frames_ready(self, generation, images):
+        self._tasks.pop(generation, None)
+        if generation == self._generation:
+            self.frames = images
+            self.update()
+
+    def setRange(self, minimum, maximum):
+        self.setMaximum(maximum)
+
+    def setMaximum(self, maximum):
+        self.set_duration(maximum)
+        self.setValue(min(self.position, self.duration))
+
+    def maximum(self):
+        return self.duration
+
+    def value(self):
+        return self.position
+
+    def setValue(self, value):
+        value = max(0, min(self.duration, int(value)))
+        if value != self.position:
+            self.set_position(value)
+            self.valueChanged.emit(value)
+
+    def isSliderDown(self):
+        return self.dragging == "seek"
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.duration:
+            self.dragging = "seek"
+            self.setValue(self._time(event.position().x()))
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.dragging == "seek":
+            self.setValue(self._time(event.position().x()))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.dragging = None
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right) and self.duration:
+            direction = -1 if event.key() == Qt.Key.Key_Left else 1
+            self.setValue(self.position + direction * max(1, self.duration // 100))
+            event.accept()
+        else:
+            QWidget.keyPressEvent(self, event)

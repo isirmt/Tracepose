@@ -10,6 +10,7 @@ from PyQt6.QtTest import QTest
 from models.app_state import AppState
 from ui.main_window import MainWindow
 from ui.routes import Page
+from video_fixture import make_video
 
 
 class RepsPageTest(unittest.TestCase):
@@ -42,4 +43,34 @@ class RepsPageTest(unittest.TestCase):
             self.assertEqual(page.items.currentRow(), 1)
             next(b for b in page.findChildren(QPushButton) if b.text() == "Back").click()
             self.assertIs(window.stack.currentWidget(), doctor)
+            window.close()
+
+    def test_timeline_seeks_selected_rep(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = make_video(root)
+            state = AppState(root)
+            state.registration.name = "Exercise"
+            video = state.new_clip_path()
+            shutil.copyfile(source, video)
+            state.publish(video)
+            routine = state.routines[0]
+            reps = root / "reps" / routine.routine_id
+            reps.mkdir(parents=True)
+            shutil.copyfile(source, reps / "rep1.mp4")
+            window = MainWindow(state)
+            window.show()
+            state.viewing = routine
+            window.navigate(Page.REPS)
+            page = window.pages[Page.REPS]
+            for _ in range(200):
+                if page.timeline.maximum() > 0 and page.timeline.frames:
+                    break
+                QTest.qWait(20)
+            self.assertTrue(page.timeline.frames)
+            self.assertGreater(page.timeline.maximum(), 0)
+            page.player.pause()
+            QTest.mouseClick(page.timeline, Qt.MouseButton.LeftButton,
+                             pos=QPoint(page.timeline.width() // 2, page.timeline.height() // 2))
+            self.assertAlmostEqual(page.player.position(), page.timeline.maximum() // 2, delta=150)
             window.close()

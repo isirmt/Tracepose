@@ -1,12 +1,13 @@
 """Watch each saved repetition of a routine."""
 import filecmp
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QSignalBlocker, Qt, QUrl
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ui.button import BackButton
 from ui.clickable_list import ClickableList
+from ui.clip_timeline import SeekTimeline
 from ui.routes import Page
 from ui.routine_banner import RoutineBanner
 from ui.video_preview import VideoPreview
@@ -60,7 +61,14 @@ class RepsPage(QWidget):
         self.player = QMediaPlayer(self)
         self.player.setLoops(QMediaPlayer.Loops.Infinite.value)
         self.player.setVideoSink(video.sink)
-        row.addWidget(video, 4)
+        video_column = QVBoxLayout()
+        video_column.addWidget(video, 1)
+        self.timeline = SeekTimeline()
+        self.timeline.valueChanged.connect(self.player.setPosition)
+        self.player.durationChanged.connect(self.timeline.setMaximum)
+        self.player.positionChanged.connect(self.update_position)
+        video_column.addWidget(self.timeline)
+        row.addLayout(video_column, 4)
         layout.addLayout(row, 1)
         back = BackButton()
         back.clicked.connect(lambda: navigate(Page.DOCTOR))
@@ -87,11 +95,18 @@ class RepsPage(QWidget):
 
     def play(self, row):
         if 0 <= row < len(self.clips):
+            self.timeline.set_source(self.clips[row])
             self.player.setSource(QUrl.fromLocalFile(str(self.clips[row])))
             self.player.setPosition(0)
             self.player.play()
 
+    def update_position(self, position):
+        if not self.timeline.isSliderDown():
+            with QSignalBlocker(self.timeline):
+                self.timeline.setValue(position)
+
     def hideEvent(self, event):
         self.player.stop()
         self.player.setSource(QUrl())
+        self.timeline.set_source(None)
         super().hideEvent(event)

@@ -4,7 +4,7 @@ from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
-from ui.clip_timeline import ClipTimeline
+from ui.clip_timeline import ClipTimeline, SeekTimeline
 
 
 class ClipTimelineTests(unittest.TestCase):
@@ -35,4 +35,24 @@ class ClipTimelineTests(unittest.TestCase):
         self.assertEqual(positions, [5000])
         QTest.keyClick(timeline, Qt.Key.Key_Right)
         self.assertEqual(timeline.start, 2600)
+        timeline.close()
+
+    def test_playback_timeline_click_drag_and_keyboard(self):
+        app = QApplication.instance() or QApplication([])
+        timeline = SeekTimeline()
+        timeline.resize(420, 88)
+        timeline.setMaximum(10000)
+        positions = []
+        timeline.valueChanged.connect(positions.append)
+        timeline.show()
+        app.processEvents()
+        QTest.mouseClick(timeline, Qt.MouseButton.LeftButton, pos=QPoint(210, 40))
+        self.assertEqual(timeline.value(), 5000)
+        QTest.mousePress(timeline, Qt.MouseButton.LeftButton, pos=QPoint(110, 40))
+        QTest.mouseMove(timeline, QPoint(310, 40))
+        QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, pos=QPoint(310, 40))
+        self.assertEqual(timeline.value(), 7500)
+        QTest.keyClick(timeline, Qt.Key.Key_Right)
+        self.assertEqual(timeline.value(), 7600)
+        self.assertEqual(positions, [5000, 2500, 7500, 7600])
         timeline.close()

@@ -4,12 +4,13 @@ from bisect import bisect_right
 from collections import deque
 
 import cv2
-from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, Qt, QTimer
+from PyQt6.QtCore import QElapsedTimer, QSignalBlocker, QTimer
 from PyQt6.QtGui import QImage
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.button import Button
+from ui.clip_timeline import SeekTimeline
 from ui.routine_demo import RoutineDemo
 from ui.video_preview import VideoPreview
 
@@ -60,7 +61,7 @@ class PracticeReview(QWidget):
         self.back = Button("Back to results")
         self.play = Button("Pause")
         self.play.clicked.connect(self.toggle)
-        self.slider = QSlider(Qt.Orientation.Horizontal)
+        self.slider = SeekTimeline()
         self.slider.setRange(0, 0)
         player = self.demo.player
         player.setLoops(1)
@@ -88,8 +89,9 @@ class PracticeReview(QWidget):
         videos.addWidget(self.patient, 1)
         layout.addLayout(videos, 1)
         layout.addWidget(self.caption)
+        layout.addWidget(self.slider)
         controls = QHBoxLayout()
-        for widget in (self.back, self.play, self.slider):
+        for widget in (self.back, self.play):
             controls.addWidget(widget)
         layout.addLayout(controls)
 
@@ -99,12 +101,15 @@ class PracticeReview(QWidget):
         for number in sorted(clips):
             self.selector.addItem(f"Your rep {number}  ·  Above limit", number)
         self.demo.select(routine)
+        self.slider.set_source(routine.video_path if routine else None)
+        self.update_duration()
         self.set_playing(True)
 
     def clear(self):
         self.set_playing(False)
         self.demo.select(None)
         self.demo.video.clear()
+        self.slider.set_source(None)
         self.selector.clear()
         self.clips = {}
         self.patient.clear()
