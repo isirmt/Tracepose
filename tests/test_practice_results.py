@@ -1,6 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QPushButton
 from PyQt6.QtTest import QTest
 
@@ -52,4 +53,25 @@ class PracticeResultsTests(unittest.TestCase):
         self.assertEqual(page.score.text(), "—")
         self.assertTrue(page.review_section.isHidden())
         self.assertFalse(page.score.grab().isNull())
+        page.close()
+
+    def test_detail_sheet_shows_results_and_closes(self):
+        page = PracticeResults()
+        page.resize(800, 600)
+        routine = SimpleNamespace(dtw_threshold=0.3)
+        history = SimpleNamespace(average=50, previous_best=None, scores=[50])
+        page.display(routine, [Assessment(.1), Assessment(.4), Assessment(None, "Missing joints")], 3, history)
+        page.show()
+        page.detail.click()
+        self.assertTrue(page.details.isVisible())
+        self.assertEqual(page.details.table.rowCount(), 3)
+        self.assertEqual(page.details.table.item(1, 1).text(), "0.4000")
+        self.assertEqual(page.details.table.item(1, 2).text(), "Above limit")
+        self.assertEqual(page.details.table.item(2, 2).text(), "Not evaluated")
+        self.assertEqual(page.details.table.item(2, 4).text(), "Missing joints")
+        page.details.close_button.click()
+        self.assertFalse(page.details.isVisible())
+        page.detail.click()
+        QTest.keyClick(page.details.close_button, Qt.Key.Key_Escape)
+        self.assertFalse(page.details.isVisible())
         page.close()

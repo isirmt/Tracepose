@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidg
 from core.practice import encouragement
 from ui.button import Button
 from ui.routine_thumbnails import square_thumbnail
+from ui.result_details import ResultDetails
 from ui.score_badge import ScoreBadge
 from ui.score_chart import ScoreChart
 
@@ -26,6 +27,9 @@ class PracticeResults(QWidget):
         self.comment.setObjectName("resultComment")
         self.comment.setWordWrap(True)
         summary.addWidget(self.comment, 1)
+        self.detail = Button("Detail")
+        self.detail.set_icon("receipt-text")
+        summary.addWidget(self.detail, alignment=Qt.AlignmentFlag.AlignTop)
         layout.addLayout(summary)
         self.history_warning = QLabel("Could not save this session's results.")
         self.history_warning.setWordWrap(True)
@@ -66,8 +70,12 @@ class PracticeResults(QWidget):
         buttons.addStretch()
         buttons.addWidget(self.retry)
         layout.addLayout(buttons)
+        self.details = ResultDetails(self)
+        self.detail.clicked.connect(self.details.open_sheet)
 
     def display(self, routine, results, target_reps, history, clips=None):
+        self.details.hide()
+        self.details.set_results(results, routine.dtw_threshold)
         self.score.set_score(history.average)
         self.score.set_results(results, routine.dtw_threshold)
         self.score.setAccessibleName(
@@ -126,6 +134,8 @@ class PracticeResults(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        if hasattr(self, "details"):
+            self.details.setGeometry(self.rect())
         QTimer.singleShot(0, self._update_review_visibility)
 
     def _update_review_visibility(self):
