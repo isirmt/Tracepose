@@ -96,12 +96,18 @@ class RepsPageTest(unittest.TestCase):
             timeline.setMaximum(10000)
             with patch.object(page.player, "setPosition") as seek:
                 QTest.mousePress(timeline, Qt.MouseButton.LeftButton, pos=QPoint(110, 20))
-                QTest.mouseMove(timeline, QPoint(210, 20))
-                QTest.mouseMove(timeline, QPoint(310, 20))
+                # The coalescing logic does not depend on the platform's mouse
+                # delivery to a hidden widget. Mouse dragging is tested on a
+                # visible timeline in test_clip_timeline.
+                timeline.setValue(5000)
+                timeline.setValue(7500)
                 self.assertEqual(seek.call_count, 1)
-                QTest.qWait(60)
+                for _ in range(100):
+                    if seek.call_args.args[0] == 7500:
+                        break
+                    QTest.qWait(10)
                 self.assertEqual(seek.call_args.args[0], 7500)
-                QTest.mouseMove(timeline, QPoint(350, 20))
+                timeline.setValue(8500)
                 QTest.mouseRelease(timeline, Qt.MouseButton.LeftButton, pos=QPoint(350, 20))
                 self.assertEqual(seek.call_args.args[0], 8500)
                 self.assertFalse(page.seek_timer.isActive())
