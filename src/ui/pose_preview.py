@@ -120,6 +120,7 @@ class PoseWorker(QThread):
 class PoseView(QWidget):
     def __init__(self):
         super().__init__()
+        self.mirror_preview = False
         self.picture = RoundedPreview()
         self.picture.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.picture.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
@@ -135,6 +136,8 @@ class PoseView(QWidget):
             draw_pose(rgb, joints)
         h, w = rgb.shape[:2]
         image = QImage(rgb.data, w, h, rgb.strides[0], QImage.Format.Format_RGB888)
+        if self.mirror_preview:
+            image = image.mirrored(True, False)
         self.picture.setPixmap(QPixmap.fromImage(image).scaled(
             self.picture.size(), Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation))
@@ -143,6 +146,7 @@ class PoseView(QWidget):
 class LivePreview(PoseView):
     def __init__(self):
         super().__init__()
+        self.mirror_preview = True
         self.worker = None
         self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self.submit)
@@ -167,6 +171,8 @@ class LivePreview(PoseView):
         if self.worker.isRunning():
             self.worker.frames.put_nowait((image, monotonic_ns() // 1000000))
         else:
+            if self.mirror_preview:
+                image = image.mirrored(True, False)
             self.picture.setPixmap(QPixmap.fromImage(image).scaled(
                 self.picture.size(), Qt.AspectRatioMode.KeepAspectRatio))
 
