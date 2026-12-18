@@ -175,6 +175,13 @@ class SequenceBuilder:
 
 def video_results(path, detector, *, stride=1, max_width=None):
     """Yield the same decoding and detector timestamps for Review and export."""
+    for timestamp, frame, source in video_frames(path, stride=stride, max_width=max_width):
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        yield timestamp, detect_rgb(detector, rgb, timestamp), source
+
+
+def video_frames(path, *, stride=1, max_width=None):
+    """BGR frames on the shared annotation and inference timeline."""
     video = cv2.VideoCapture(str(path))
     try:
         fps = video.get(cv2.CAP_PROP_FPS)
@@ -205,8 +212,7 @@ def video_results(path, detector, *, stride=1, max_width=None):
                 yield_source = source
             else:
                 yield_source = "pts"
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            yield timestamp, detect_rgb(detector, rgb, timestamp), yield_source
+            yield timestamp, frame, yield_source
             last = timestamp
             index += 1
     finally:

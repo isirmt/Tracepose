@@ -1,0 +1,40 @@
+# 実験②　反復の完了時刻を評価する
+
+プロジェクト直下の PowerShell で実行する。Auto用の1周期のお手本と、連続動画を用意する。動画とお手本の組ごとに別フォルダを使う。下記の例はローカルの撮影データを使用する。
+
+```powershell
+$env:PYTHONPATH = "src"
+$py = ".\.venv\Scripts\python.exe"
+$out = "dataset/evaluation/experiment2/Kenta01_45"
+$video = "dataset/raw_videos/squats/Squat_10times_Kenta01_45.mp4"
+$ref = "dataset/dtw-validation/Squat_Pai01_45.template"
+
+& $py -m core.event_eval annotate $out $video
+& $py -m core.event_eval detect $out $video $ref
+& $py -m core.event_eval score $out
+```
+
+## 正解を登録する
+
+画面下に動画先頭からのミリ秒、登録済み件数、編集中の時刻が出る。検出結果を見る前に、目標姿勢と復帰範囲を決める。左右で1セットなら両側の完了で1回とする。
+
+|キー|操作|
+|---|---|
+|Space|再生・停止。再生速度は目安|
+|A / D|前後1フレーム。巻き戻しは直近60フレーム内|
+|S|開始姿勢から離れた最初のフレーム|
+|T|目標姿勢に到達した時点。任意、複数可|
+|E|開始姿勢に復帰した最初のフレーム。1回を確定|
+|U|直前の印を取り消す。確定後は終了時刻から戻る|
+|W|ground_truth.csv を保存。0回でも押す|
+|Q|終了。未保存なら確認後に X で破棄|
+
+休憩・未達・別種目は登録しない。途中まで印を付けた場合は U で戻す。ウィンドウを直接閉じると未保存の変更は失われる。再起動時は保存済みの印を読み込み、動画の先頭から再生する。CSVを手で作る場合は start_ms,turns_ms,end_ms の列を用意し、完了時刻順に1行ずつ記録する。turns_ms は空欄可。複数の時刻はセミコロンで区切る。
+
+## 検出と集計
+
+detect は全フレームを Auto で処理し、目標回数では停止しない。detections.csv の各行が1検出で、DTW距離と評価不能理由は参考情報。inputs.csv に入力ファイル名を記録する。動画の取り違えは video.sha256 で検査する。再実行すると同名ファイルを更新するため、正解や検出を変更したら必ず score を再実行する。
+
+- events.csv は許容幅ごとの TP（対応）、FP（余分）、FN（見逃し）を記録する。IDは各CSVのデータ行を1から数えた番号。許容幅以内の完了時刻を1対1で対応させ、対応数最大、次に絶対誤差合計最小を選ぶ。
+- summary.csv は各許容幅での件数、Precision、Recall、F1、対応分の開始・終了の平均絶対誤差と終了時刻の平均符号付き誤差を示す。誤差は検出−正解で、正なら遅い。分母0は空欄。開始時刻には検出器の予備区間、終了には姿勢保持確認が含まれる。表示遅延は測定しない。
+- 主評価を±500 msとする場合、±250、±1000 msも感度分析として併記できる。任意の幅は `& $py -m core.event_eval score $out --ms 200 500` で変更できる。再推論は不要。
