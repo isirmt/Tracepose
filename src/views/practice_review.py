@@ -34,8 +34,13 @@ class ReviewClips:
             self.recent.append((ms, data.tobytes()))
 
     def complete(self, number, rep):
-        self.clips[number] = [(ms, data) for ms, data in self.recent
-                              if rep.start_ms <= ms <= rep.end_ms]
+        frames = [(ms - rep.start_ms, data) for ms, data in self.recent
+                  if rep.start_ms <= ms <= rep.end_ms]
+        # Sampling can skip the final frame. Keep the full detected duration.
+        duration = rep.end_ms - rep.start_ms
+        if frames and frames[-1][0] < duration:
+            frames.append((duration, frames[-1][1]))
+        self.clips[number] = frames
         while self.recent and self.recent[0][0] < rep.end_ms:
             self.recent.popleft()
 
