@@ -10,7 +10,7 @@ from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 from core.timing import Measurement, stage
-from ui.button import Button
+from ui.button import BackButton, Button
 from ui.clip_timeline import SeekTimeline
 from ui.routine_demo import RoutineDemo
 from ui.video_preview import VideoPreview
@@ -95,7 +95,7 @@ class PracticeReview(QWidget):
         self.selection.addWidget(self.segments)
         self.selection.addWidget(self.selector)
         self.caption = QLabel()
-        self.back = Button("Back to results")
+        self.back = BackButton()
         self.videos = ComparisonVideos(self.demo, self.patient)
         self.play = self.videos.play
         self.play.clicked.connect(self.toggle)
