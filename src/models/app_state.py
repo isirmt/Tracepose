@@ -64,12 +64,13 @@ class AppState(QObject):
         self.load_errors = []
         if directory is None:
             try:
-                self._migrate_legacy_data(root, app_data / "routines")
+                old_app_data = app_data.parent / "Workshop group1 demo app"
+                self._migrate_legacy_data(root, app_data / "routines", old_app_data)
             except (OSError, sqlite3.Error) as error:
                 self.load_errors.append(f"Could not migrate existing data: {error}")
         self._load(self.directory, "*.json")
 
-    def _migrate_legacy_data(self, root: Path, legacy: Path) -> None:
+    def _migrate_legacy_data(self, root: Path, legacy: Path, old_app_data: Path | None = None) -> None:
         """Copy old data once, retaining the originals and existing destination files."""
         marker = self.directory / ".legacy-migration-complete"
         if marker.exists():
@@ -88,8 +89,13 @@ class AppState(QObject):
             finally:
                 pending.unlink(missing_ok=True)
 
-        for source, pattern in ((root / "dataset", "routine-*.json"),
-                                (legacy, "*.json"), (root, "routine-*.json")):
+        sources = []
+        if old_app_data is not None:
+            sources.extend(((old_app_data / "data", "*.json"),
+                            (old_app_data / "routines", "*.json")))
+        sources.extend(((root / "dataset", "routine-*.json"),
+                        (legacy, "*.json"), (root, "routine-*.json")))
+        for source, pattern in sources:
             for metadata in source.glob(pattern):
                 for suffix in (".mp4", ".template", ".json"):
                     file = metadata.with_suffix(suffix)

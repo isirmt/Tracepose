@@ -11,6 +11,20 @@ from models.app_state import AppState
 
 
 class AppDataMigrationTests(unittest.TestCase):
+    def test_previous_application_name_data_is_copied(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            old = root / "Workshop group1 demo app"
+            data = old / "data"
+            data.mkdir(parents=True)
+            (data / "routine-abc.json").write_text(json.dumps({"name": "Old routine"}))
+            (data / "routine-abc.mp4").write_bytes(b"video")
+            destination = root / "Tracepose" / "data"
+            state = AppState(destination)
+            state._migrate_legacy_data(root / "repository", root / "legacy", old)
+            self.assertEqual(AppState(destination).routines[0].name, "Old routine")
+            self.assertTrue((data / "routine-abc.mp4").exists())
+
     def test_default_directory_uses_local_app_data(self):
         with TemporaryDirectory() as folder:
             paths = SimpleNamespace(
