@@ -41,6 +41,10 @@ QListWidget::item {
     outline: none;
 }
 
+QListWidget#presetRoutineList {
+    font-size: 16px;
+}
+
 QWidget#doctorRoutineRow {
     border-radius: 10px;
 }
@@ -308,6 +312,17 @@ QMessageBox QPushButton#primaryButton {
     border: 1px solid transparent;
     font-size: 14px;
     font-weight: normal;
+}
+
+QDialog#presetSelectionDialog QPushButton {
+    min-width: 80px;
+    border-radius: 18px;
+    font-size: 14px;
+    font-weight: normal;
+}
+
+QDialog#presetSelectionDialog QPushButton#primaryButton {
+    border: 1px solid transparent;
 }
 
 QPushButton#doctorButton {
