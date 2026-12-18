@@ -13,7 +13,7 @@ class LineChart(QWidget):
     def __init__(self, parent=None, *, title="", color="#1f8070", background="#ffffff", minimum=0,
                  maximum=100, window=30, empty_text="No data yet",
                  show_x_labels=True, show_y_labels=True, show_grid=True,
-                 show_fill=True, compact=False, show_multiple_points=True):
+                 show_fill=True, compact=False, show_multiple_points=True, show_last_point=False):
         super().__init__(parent)
         if maximum <= minimum or window < 1:
             raise ValueError("Invalid chart range or window size")
@@ -24,6 +24,7 @@ class LineChart(QWidget):
         self.show_grid = show_grid
         self.show_fill, self.compact = show_fill, compact
         self.show_multiple_points = show_multiple_points
+        self.show_last_point = show_last_point
         self.values = []
         self.setMinimumHeight(20 if compact else 155)
         self.scroll = QScrollBar(Qt.Orientation.Horizontal, self)
@@ -99,10 +100,12 @@ class LineChart(QWidget):
                              f'L {points[0][0]:.2f} {bottom} Z" fill="url(#fill)"/>')
             parts.append(f'<path d="{line}" fill="none" stroke="{color}" stroke-width="2.5" '
                          'stroke-linecap="round" stroke-linejoin="round"/>')
-        if len(points) == 1 or self.show_multiple_points:
-            for x, y in points:
-                parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="4" '
-                             f'fill="{color}" stroke="white" stroke-width="1.5"/>')
+        visible_points = points if self.show_multiple_points else (
+            points[-1:] if len(points) == 1 or self.show_last_point else []
+        )
+        for x, y in visible_points:
+            parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="4" '
+                         f'fill="{color}" stroke="white" stroke-width="1.5"/>')
         parts.append('</svg>')
         return "".join(parts)
 

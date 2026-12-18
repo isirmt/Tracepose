@@ -190,12 +190,20 @@ class PatientPage(QWidget):
             row_layout.addWidget(name, 1)
             row.chart = LineChart(background=None, empty_text="", show_x_labels=False,
                                   show_y_labels=False, show_grid=False,
-                                  compact=True, window=12, show_multiple_points=False)
+                                  compact=True, window=12, show_multiple_points=False,
+                                  show_last_point=True)
             row.chart.setFixedSize(140, 54)
             policy = row.chart.sizePolicy()
             policy.setRetainSizeWhenHidden(True)
             row.chart.setSizePolicy(policy)
             row_layout.addWidget(row.chart)
+            row.score_label = QLabel("Last\nscore")
+            row.score_label.setObjectName("lastScoreLabel")
+            row.score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            policy = row.score_label.sizePolicy()
+            policy.setRetainSizeWhenHidden(True)
+            row.score_label.setSizePolicy(policy)
+            row_layout.addWidget(row.score_label)
             row.score_badge = ScoreBadge()
             policy = row.score_badge.sizePolicy()
             policy.setRetainSizeWhenHidden(True)
@@ -233,6 +241,7 @@ class PatientPage(QWidget):
         chart.setVisible(bool(scores))
         row.score_badge.set_score(scores[-1] if scores else None)
         row.score_badge.setVisible(bool(scores))
+        row.score_label.setVisible(bool(scores))
 
     def thumbnail_finished(self, generation):
         self.thumbnail_tasks.pop(generation, None)

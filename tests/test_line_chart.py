@@ -60,3 +60,5 @@ class LineChartTests(unittest.TestCase):
         chart.set_values([40, 60])
         self.assertNotIn("<circle ", chart.svg())
         self.assertIn('stroke="#1f8070"', chart.svg())
+        chart.show_last_point = True
+        self.assertEqual(chart.svg().count("<circle "), 1)
