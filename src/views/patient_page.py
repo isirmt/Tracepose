@@ -143,6 +143,9 @@ class PatientPage(QWidget):
         controls.addWidget(back)
         controls.addStretch()
         self.end = Button("Finish early")
+        self.end.setObjectName("finishEarlyButton")
+        self.end.set_icon("skip-forward")
+        self.end.setEnabled(False)
         self.end.clicked.connect(self.finish)
         controls.addWidget(self.end)
         body.addLayout(controls)
@@ -217,6 +220,7 @@ class PatientPage(QWidget):
         self.release_worker()
         self.tracker = None
         self.completed = 0
+        self.end.setEnabled(False)
         self.assessments = {}
         self.phase = "idle"
         self.ready = False
@@ -319,6 +323,7 @@ class PatientPage(QWidget):
         if self.phase != "running":
             return
         self.completed += 1
+        self.end.setEnabled(True)
         self.recordings.complete(self.completed, rep)
         self.update_count()
         if self.routine:
