@@ -15,6 +15,10 @@ The resulting installer is `dist/Tracepose-Setup.exe`. Application data is
 stored separately in the user's local application data directory and is retained
 when the application is uninstalled.
 
+To build a draft release on GitHub, run **Build Windows release** from the Actions
+tab and enter a new version such as `v0.1.0`. The workflow tests the selected
+commit, builds the installer, and attaches it to a draft release for review.
+
 ## License
 
 The application is distributed under [GPL version 3](LICENSE). Third-party

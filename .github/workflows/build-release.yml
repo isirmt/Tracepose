@@ -1,0 +1,109 @@
+name: Build Windows release
+
+# Start manually from the Actions tab and supply a version such as v0.1.0.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (for example v0.1.0)'
+        required: true
+        type: string
+
+# Jobs start with read-only access; only the release job can write a release.
+permissions:
+  contents: read
+
+# Prevent concurrent runs from trying to create the same release.
+concurrency:
+  group: windows-release-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The Windows 2025 hosted image includes Inno Setup 6.
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PYTHONPATH: src
+      QT_QPA_PLATFORM: offscreen
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      # The selected branch or tag determines the exact commit to build.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Keep the tag and Windows installer version consistent and reject reuse.
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_VERSION -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+            throw 'Version must use the format v1.2.3.'
+          }
+          foreach ($part in $env:RELEASE_VERSION.Substring(1).Split('.')) {
+            if ($part.Length -gt 5 -or [int]$part -gt 65535) {
+              throw 'Each version component must be at most 65535.'
+            }
+          }
+          $existingTag = git tag --list $env:RELEASE_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check existing tags.' }
+          if ($existingTag) {
+            throw "Tag $env:RELEASE_VERSION already exists. Choose a new version."
+          }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+
+      - name: Install Python dependencies
+        run: python -m pip install -r requirements.txt -r requirements-build.txt
+
+      # Run the same test suite as CI before packaging the application.
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Build application with PyInstaller
+        run: python -m PyInstaller --clean --noconfirm installer/app.spec
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
+          $version = $env:RELEASE_VERSION.Substring(1)
+          & $compiler "/DAppVersion=$version" installer/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+          if (-not (Test-Path 'dist/Tracepose-Setup.exe')) { throw 'Installer was not created.' }
+
+      # Transfer only the installer to the job that has release permissions.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tracepose-windows-installer
+          path: dist/Tracepose-Setup.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tracepose-windows-installer
+          path: dist
+
+      # Create a draft so the installer and notes can be reviewed before publication.
+      # The tag points to the exact commit selected when dispatching the workflow.
+      - name: Create draft release
+        run: >-
+          gh release create "$RELEASE_VERSION" dist/Tracepose-Setup.exe
+          --target "$GITHUB_SHA" --draft --generate-notes

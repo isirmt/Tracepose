@@ -1,5 +1,7 @@
 #define AppName "Tracepose"
+#ifndef AppVersion
 #define AppVersion "0.1.0"
+#endif
 
 [Setup]
 AppId={{21D6233B-E99F-4E92-987C-55A248F9A58C}
