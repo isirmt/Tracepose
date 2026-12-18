@@ -50,6 +50,11 @@ Select **For Doctor** to register or delete routine videos. Enter a routine name
 
 See the [doctor mode documentation](docs/doctor-mode.md) for the workflow, data sharing, storage, and tests (in Japanese).
 
+Routine data and practice history are stored in the user's local application data directory
+(`%LOCALAPPDATA%\Workshop group1 demo app\data` on Windows). On first launch after
+this change, existing routine files, rep videos, reports, and score history are copied
+from the previous locations; the originals are left in place.
+
 ## Video skeleton extractor
 
 Place videos in labeled subdirectories under `dataset/raw_videos/`, then run the following from the project root to extract skeleton data into `dataset/extracted/skeleton_dataset.npz`:
