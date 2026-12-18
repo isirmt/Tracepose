@@ -46,6 +46,27 @@ class ReviewClips:
             self.recent.popleft()
 
 
+class ComparisonVideos(QWidget):
+    """Keep the playback control over the lower center of both videos."""
+
+    def __init__(self, demo, patient):
+        super().__init__()
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(demo, 1)
+        layout.addWidget(patient, 1)
+        self.play = Button(parent=self)
+        self.play.setObjectName("reviewPlaybackButton")
+        self.play.setFixedSize(52, 52)
+        self.play.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.play.move((self.width() - self.play.width()) // 2,
+                       max(0, self.height() - self.play.height() - 12))
+        self.play.raise_()
+
+
 class PracticeReview(QWidget):
     def __init__(self):
         super().__init__()
@@ -59,7 +80,8 @@ class PracticeReview(QWidget):
         self.selector.currentIndexChanged.connect(self.select_rep)
         self.caption = QLabel()
         self.back = Button("Back to results")
-        self.play = Button("Pause")
+        self.videos = ComparisonVideos(self.demo, self.patient)
+        self.play = self.videos.play
         self.play.clicked.connect(self.toggle)
         self.slider = SeekTimeline()
         self.slider.setRange(0, 0)
@@ -88,15 +110,12 @@ class PracticeReview(QWidget):
         labels.addWidget(QLabel("Demo"), 1)
         labels.addWidget(self.selector, 1)
         layout.addLayout(labels)
-        videos = QHBoxLayout()
-        videos.addWidget(self.demo, 1)
-        videos.addWidget(self.patient, 1)
-        layout.addLayout(videos, 1)
+        layout.addWidget(self.videos, 1)
         layout.addWidget(self.caption)
         layout.addWidget(self.slider)
         controls = QHBoxLayout()
-        for widget in (self.back, self.play):
-            controls.addWidget(widget)
+        controls.addWidget(self.back)
+        controls.addStretch()
         layout.addLayout(controls)
 
     def display(self, routine, clips, selected=-1):
@@ -141,7 +160,10 @@ class PracticeReview(QWidget):
         self.set_playing(not self.timer.isActive())
 
     def set_playing(self, playing):
-        self.play.setText("Pause" if playing else "Play")
+        action = "Pause" if playing else "Play"
+        self.play.set_icon(action.lower(), 24)
+        self.play.setAccessibleName(action)
+        self.play.setToolTip(action)
         if playing:
             self.timer.start()
             if self.in_tail:
