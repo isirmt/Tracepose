@@ -43,6 +43,8 @@ class PracticeResults(QWidget):
         layout.addWidget(self.note)
         buttons = QHBoxLayout()
         self.choose = Button("Choose another")
+        self.choose.setObjectName("primaryButton")
+        self.choose.set_icon("arrow-left")
         self.review = Button("Review above limit")
         self.review.hide()
         self.review.setStyleSheet(
@@ -50,7 +52,7 @@ class PracticeResults(QWidget):
             "QPushButton:hover { background-color: #92400e; }"
         )
         self.retry = Button("Try again")
-        self.retry.setObjectName("primaryButton")
+        self.retry.set_icon("rotate-ccw")
         buttons.addWidget(self.choose)
         buttons.addStretch()
         buttons.addWidget(self.review)
