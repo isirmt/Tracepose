@@ -52,6 +52,7 @@ class RepsPage(QWidget):
         outer.addLayout(layout, 1)
         row = QHBoxLayout()
         self.items = ClickableList()
+        self.items.setObjectName("repList")
         self.items.currentRowChanged.connect(self.play)
         self.items.itemClicked.connect(lambda _: self.play(self.items.currentRow()))  # replay
         row.addWidget(self.items, 1)

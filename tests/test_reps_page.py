@@ -69,6 +69,8 @@ class RepsPageTest(unittest.TestCase):
                     break
                 QTest.qWait(20)
             self.assertTrue(page.timeline.frames)
+            self.assertTrue(page.timeline.isVisible())
+            self.assertGreaterEqual(page.timeline.height(), 44)
             self.assertGreater(page.timeline.maximum(), 0)
             QTest.mousePress(page.timeline, Qt.MouseButton.LeftButton,
                              pos=QPoint(page.timeline.width() // 3, page.timeline.height() // 2))
@@ -85,6 +87,22 @@ class RepsPageTest(unittest.TestCase):
                              pos=QPoint(page.timeline.width() // 2, page.timeline.height() // 2))
             self.assertAlmostEqual(page.player.position(), page.timeline.maximum() // 2, delta=150)
             self.assertFalse(page.player.isPlaying())
+            window.close()
+
+    def test_list_font_and_empty_compact_timeline_are_visible(self):
+        with TemporaryDirectory() as folder:
+            window = MainWindow(AppState(Path(folder)))
+            stylesheet = Path(__file__).resolve().parents[1] / "src" / "ui" / "styles.qss"
+            window.setStyleSheet(stylesheet.read_text(encoding="utf-8"))
+            window.show()
+            window.navigate(Page.REPS)
+            page = window.pages[Page.REPS]
+            self.app.processEvents()
+            self.assertEqual(page.items.font().pixelSize(), 16)
+            self.assertTrue(page.timeline.isVisible())
+            image = page.timeline.grab().toImage()
+            color = image.pixelColor(page.timeline.width() // 2, page.timeline.height() // 2)
+            self.assertEqual(color.name(), "#a7bbc2")
             window.close()
 
     def test_drag_coalesces_seeks_and_applies_release_position(self):

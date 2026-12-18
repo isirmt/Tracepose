@@ -111,7 +111,10 @@ class ClipTimeline(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         left, right = self.HANDLE, self.width() - self.HANDLE
         track = QRectF(left, 4, max(1, right - left), self.height() - 8)
-        painter.fillRect(track, QColor("#dce5e9"))
+        # Keep the compact playback track visible while thumbnails are loading
+        # or when the video decoder cannot provide them.
+        track_color = "#a7bbc2" if getattr(self, "compact", False) else "#dce5e9"
+        painter.fillRect(track, QColor(track_color))
         if self.frames:
             width = track.width() / len(self.frames)
             for index, frame in enumerate(self.frames):
@@ -213,6 +216,7 @@ class SeekTimeline(ClipTimeline):
 
     def __init__(self, parent=None, *, compact=False):
         super().__init__(parent, selectable=False)
+        self.compact = compact
         if compact:
             self.setFixedHeight(44)
         self.setAccessibleName("Video playback position")
