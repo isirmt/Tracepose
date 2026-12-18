@@ -1,6 +1,7 @@
 """One average per scored session for each registered demo."""
 
 import sqlite3
+from datetime import datetime, timezone
 from statistics import mean
 from contextlib import closing
 
@@ -41,6 +42,7 @@ class ScoreHistory:
         self.start = len(self.scores)
         self.previous_best = self.best
         self.average = None
+        self.session_recorded_at = None
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=0.2, isolation_level=None)
@@ -57,6 +59,8 @@ class ScoreHistory:
         if not valid and assessments is None:
             return
         score = self.average = mean(valid) if valid else None
+        if assessments is not None:
+            self.session_recorded_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         if self.available:
             try:
                 with closing(self.connect()) as db:
@@ -71,9 +75,9 @@ class ScoreHistory:
                         if assessments is not None:
                             session_id = db.execute(
                                 """INSERT INTO practice_sessions
-                                (routine, target_reps, threshold, score_version, average_score, history_id)
-                                VALUES (?, ?, ?, ?, ?, ?)""",
-                                (self.routine_id, target_reps, threshold, "quadratic_v1", score, history_id),
+                                (routine, recorded_at, target_reps, threshold, score_version, average_score, history_id)
+                                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                                (self.routine_id, self.session_recorded_at, target_reps, threshold, "quadratic_v1", score, history_id),
                             ).lastrowid
                             db.executemany(
                                 """INSERT INTO practice_repetitions
