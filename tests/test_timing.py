@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -10,6 +11,8 @@ import numpy as np
 from core.dtw import calculate_dtw
 from core.pose_sequence import video_results
 from core.timing import measured
+from core.practice import Assessment
+from core.practice_csv import export_practice_csv
 from PyQt6.QtGui import QImage
 from ui.clip_timeline import FrameTask
 from ui.pose_preview import PoseWorker
@@ -62,6 +65,13 @@ class TimingTest(unittest.TestCase):
         self.assertEqual(report["parameters"]["capture_span_ms"], 50)
         self.assertEqual(report["stages"]["pose_inference"]["calls"], 2)
         self.assertEqual(report["stages"]["color_conversion"]["calls"], 2)
+
+    def test_csv_workload_excludes_identifiers(self):
+        routine = SimpleNamespace(dtw_threshold=0.3, name="private-name", routine_id="private-id")
+        export_practice_csv(self.folder / "out.csv", routine, [Assessment(None), Assessment(.2)], 3, None)
+        data = next(self.folder.glob("*.json")).read_text()
+        self.assertNotIn("private", data)
+        self.assertEqual(json.loads(data)["parameters"], {"rows": 2, "target": 3})
 
     @patch("ui.clip_timeline.cv2.VideoCapture")
     def test_timeline_counts_attempts_and_successes(self, capture):

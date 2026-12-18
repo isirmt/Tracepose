@@ -2,6 +2,8 @@
 
 import csv
 
+from .timing import measured, parameters
+
 
 def _safe_text(value):
     text = str(value)
@@ -10,7 +12,9 @@ def _safe_text(value):
     return text
 
 
+@measured("practice_csv")
 def export_practice_csv(path, routine, results, target_reps, recorded_at):
+    parameters(target=target_reps, rows=0)
     threshold = routine.dtw_threshold
     with open(path, "w", encoding="utf-8-sig", newline="") as output:
         writer = csv.writer(output)
@@ -23,3 +27,4 @@ def export_practice_csv(path, routine, results, target_reps, recorded_at):
                              target_reps, threshold, "quadratic_v1", number,
                              "" if result.distance is None else result.distance, status,
                              "" if result.distance is None else result.score(threshold), _safe_text(result.reason)])
+            parameters(rows=number)
