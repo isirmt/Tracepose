@@ -198,6 +198,38 @@ QPushButton#reviewPlaybackButton {
     padding: 0;
 }
 
+QPushButton#reviewRepSegment {
+    min-width: 0;
+    padding: 7px 3px;
+    border: 1px solid #9daab7;
+    border-radius: 0;
+    font-size: 13px;
+}
+
+QPushButton#reviewRepSegment[segment="middle"],
+QPushButton#reviewRepSegment[segment="last"] {
+    border-left: none;
+}
+
+QPushButton#reviewRepSegment[segment="first"] {
+    border-top-left-radius: 16px;
+    border-bottom-left-radius: 16px;
+}
+
+QPushButton#reviewRepSegment[segment="last"] {
+    border-top-right-radius: 16px;
+    border-bottom-right-radius: 16px;
+}
+
+QPushButton#reviewRepSegment[segment="only"] {
+    border-radius: 16px;
+}
+
+QPushButton#reviewRepSegment:checked {
+    background-color: #1f5966;
+    color: white;
+}
+
 QPushButton#backButton {
     background-color: #1F5966;
     color: #eee;
