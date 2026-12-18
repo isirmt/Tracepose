@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import unittest
 import numpy as np
@@ -274,6 +275,8 @@ class PracticeTests(unittest.TestCase):
         self.assertTrue(page.results.review_section.isHidden())
 
     def test_target_and_ordered_results(self):
+        logs = self.state.directory / "timings"
+        self.enterContext(patch.dict(os.environ, SIIT_TIMING_DIR=str(logs)))
         self.publish()
         page = self.page
         self.start()
@@ -284,6 +287,13 @@ class PracticeTests(unittest.TestCase):
         self.squat()
         self.assertEqual(page.completed, 3)
         self.wait_for(lambda: page.phase == "results")
+        results_path, = logs.glob("*_practice_results_*.json")
+        report = json.loads(results_path.read_text())
+        self.assertEqual(report["parameters"]["repetitions"], 3)
+        self.assertGreaterEqual(report["parameters"]["assessment_wait_ms"], 0)
+        self.assertTrue(report["parameters"]["history_available"])
+        for name in ("record_session", "update_chart", "prepare_display", "switch_page"):
+            self.assertEqual(report["stages"][name]["calls"], 1)
         self.assertEqual(page.results.score.results, [page.assessments[i] for i in (1, 2, 3)])
         self.assertIn("Great start", page.results.comment.text())
         expected = sum(page.assessments[i].score(page.routine.dtw_threshold) for i in (1, 2)) / 2

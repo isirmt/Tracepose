@@ -17,6 +17,7 @@ numbers across the two.
 """
 from dataclasses import dataclass
 
+from .timing import measured, parameters
 import numpy as np
 from scipy.ndimage import minimum_filter1d
 
@@ -36,6 +37,7 @@ def _as_series(x, name):
     return a
 
 
+@measured("dtw")
 def calculate_dtw(reference: np.ndarray, patient: np.ndarray) -> float:
     """DTW distance between a reference movement and a patient movement (lower = more similar).
 
@@ -53,6 +55,7 @@ def calculate_dtw(reference: np.ndarray, patient: np.ndarray) -> float:
     """
     ref = _as_series(reference, "reference")
     pat = _as_series(patient, "patient")
+    parameters(reference_frames=len(ref), patient_frames=len(pat), features=ref.shape[1])
     if ref.shape[1] != pat.shape[1]:
         raise ValueError(f"reference has {ref.shape[1]} columns but patient has {pat.shape[1]}")
 

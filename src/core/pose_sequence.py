@@ -1,6 +1,7 @@
 """Time-preserving 3D poses for motion comparison, independent of Qt."""
 from dataclasses import dataclass
 from io import BytesIO
+from .timing import measured, parameters, stage
 import json
 
 import cv2
@@ -175,21 +176,37 @@ class SequenceBuilder:
 
 def video_results(path, detector, *, stride=1, max_width=None):
     """Yield the same decoding and detector timestamps for Review and export."""
+    for timestamp, frame, source in video_frames(path, stride=stride, max_width=max_width):
+        with stage("color_conversion"):
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        with stage("pose_inference"):
+            result = detect_rgb(detector, rgb, timestamp)
+        yield timestamp, result, source
+
+
+def video_frames(path, *, stride=1, max_width=None):
+    """BGR frames on the shared annotation and inference timeline."""
     video = cv2.VideoCapture(str(path))
     try:
         fps = video.get(cv2.CAP_PROP_FPS)
         source = "fps"
         if not np.isfinite(fps) or fps <= 0:
             fps, source = 30.0, "assumed_30fps"
+        parameters(fps=float(fps), fps_source=source, stride=stride, max_width=max_width,
+                   model=MODEL.name)
         first = None
         last = -1
         index = 0
         while True:
-            ok, frame = video.read()
+            with stage("decode"):
+                ok, frame = video.read()
             if not ok:
                 if not index:
                     raise ValueError("Cannot decode video")
                 return
+            if index == 0:
+                parameters(width=frame.shape[1], height=frame.shape[0])
+            parameters(decoded_frames=index + 1, estimated_duration_ms=round((index + 1) * 1000 / fps))
             if index % stride:
                 index += 1
                 continue
@@ -205,14 +222,16 @@ def video_results(path, detector, *, stride=1, max_width=None):
                 yield_source = source
             else:
                 yield_source = "pts"
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            yield timestamp, detect_rgb(detector, rgb, timestamp), yield_source
+            parameters(processed_frames=index // stride + 1, last_timestamp_ms=timestamp,
+                       processed_width=frame.shape[1], processed_height=frame.shape[0])
+            yield timestamp, frame, yield_source
             last = timestamp
             index += 1
     finally:
         video.release()
 
 
+@measured("extract_sequence")
 def extract_sequence(path, *, cancelled=None):
     builder = SequenceBuilder()
     sources = set()
@@ -220,6 +239,7 @@ def extract_sequence(path, *, cancelled=None):
         for timestamp, result, source in video_results(path, detector):
             if cancelled is not None and cancelled():
                 raise InterruptedError("Skeleton extraction cancelled")
-            builder.append(timestamp, result)
+            with stage("build_pose"):
+                builder.append(timestamp, result)
             sources.add(source)
     return builder.finish("+".join(sorted(sources)))

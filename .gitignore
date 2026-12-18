@@ -8,3 +8,4 @@ venv/
 /routine-*.tmp
 /dataset/
 /uploads
+/timings/

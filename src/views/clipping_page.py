@@ -1,5 +1,6 @@
 ﻿import logging
 import shutil
+from core.timing import Measurement, measured, parameters, stage
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, QTimer, Qt, QUrl
@@ -31,6 +32,7 @@ class TemplateWorker(QThread):
         self.path = path
         self.template = None
 
+    @measured("create_template")
     def run(self):
         try:
             sequence = extract_sequence(self.path)
@@ -39,9 +41,12 @@ class TemplateWorker(QThread):
                     sequence.metadata["motion_profile"] = extract_motion_profile(sequence)
                 except Exception:
                     logging.exception("Could not profile motion. Keeping the original skeleton.")
-                self.template = sequence.to_bytes()
+                with stage("serialize"):
+                    self.template = sequence.to_bytes()
         except Exception:
             logging.exception("Could not extract skeleton. Saving video only.")
+        finally:
+            parameters(template_created=self.template is not None)
 
 
 class ClippingPage(QWidget):
@@ -50,6 +55,7 @@ class ClippingPage(QWidget):
         self.setObjectName("styledPage")
         self.state = state
         self.navigate = navigate
+        self.export_time = None
         self.process = QProcess(self)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.process_error)
@@ -312,6 +318,8 @@ class ClippingPage(QWidget):
             self.output = self.folder / f"rep{self.saved + 1}.mp4"
             self.controls(False)
             self.save_progress.step(self.saved * 2, f"Saving rep {self.saved + 1} of {len(self.reps)}…")
+            self.export_time = Measurement("export_clip", duration_ms=draft.end_ms - draft.start_ms,
+                                           repetition=self.saved + 1)
             export_clip(self.process, self.state.registration, self.output)
         except (OSError, RuntimeError) as error:
             self.fail(str(error))
@@ -324,6 +332,9 @@ class ClippingPage(QWidget):
         if code or status != QProcess.ExitStatus.NormalExit:
             self.fail(bytes(self.process.readAllStandardError()).decode(errors="replace") or "Export failed")
             return
+        if self.export_time is not None:
+            self.export_time.finish()
+            self.export_time = None
         self.save_progress.step(self.saved * 2 + 1, f"Analyzing rep {self.saved + 1} of {len(self.reps)}…")
         self.worker = TemplateWorker(self.output, self)
         self.worker.finished.connect(self.publish)
@@ -344,10 +355,12 @@ class ClippingPage(QWidget):
         self.saved += 1
         self.export_next()
 
+    @measured("combine_templates")
     def combine(self):
         """Publish one routine: the averaged motion and the closest repetition's video."""
         try:
             found = [c for c in self.clips if c.with_suffix(".template").is_file()]
+            parameters(clips=len(self.clips), templates=len(found), published=False)
             video, template = (found or self.clips)[0], None
             if len(found) > 1:
                 template, closest = average_reps(
@@ -356,16 +369,20 @@ class ClippingPage(QWidget):
             elif found:
                 template = video.with_suffix(".template").read_bytes()
             self.output = self.final
-            shutil.copyfile(video, self.output)
+            with stage("copy_video"):
+                shutil.copyfile(video, self.output)
             name = self.state.registration.name  # publish() clears the draft
-            self.state.publish(self.output, template)
+            with stage("publish"):
+                self.state.publish(self.output, template)
+            parameters(published=True)
         except (OSError, ValueError) as error:
             self.fail(str(error))
             return
         if template is not None:
             try:
-                save_report(self.state.directory, self.output.stem.removeprefix("routine-"),
-                            name, template, [c.with_suffix(".template") for c in found])
+                with stage("save_report"):
+                    save_report(self.state.directory, self.output.stem.removeprefix("routine-"),
+                                name, template, [c.with_suffix(".template") for c in found])
             except Exception:
                 logging.exception("Could not save the CSV report. The routine is saved.")
         self.output = None
@@ -375,6 +392,9 @@ class ClippingPage(QWidget):
         self.navigate(Page.DOCTOR)
 
     def fail(self, message):
+        if self.export_time is not None:
+            self.export_time.finish("failed")
+            self.export_time = None
         if self.output:
             try:
                 self.output.unlink(missing_ok=True)

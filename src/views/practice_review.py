@@ -9,6 +9,7 @@ from PyQt6.QtGui import QImage
 from PyQt6.QtMultimedia import QMediaPlayer
 from PyQt6.QtWidgets import QButtonGroup, QComboBox, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
 
+from core.timing import Measurement, stage
 from ui.button import Button
 from ui.clip_timeline import SeekTimeline
 from ui.routine_demo import RoutineDemo
@@ -70,6 +71,7 @@ class ComparisonVideos(QWidget):
 class PracticeReview(QWidget):
     def __init__(self):
         super().__init__()
+        self.review_time = None
         self.clips = {}
         self.demo = RoutineDemo()
         self.demo_badge = QLabel("Demo", self.demo.video)
@@ -132,6 +134,10 @@ class PracticeReview(QWidget):
         layout.addLayout(controls)
 
     def display(self, routine, clips, selected=-1):
+        self.stop_timing()
+        self.review_time = Measurement("practice_review", clips=len(clips),
+                                       frames=sum(len(frames) for frames in clips.values()),
+                                       durations_ms=[frames[-1][0] for frames in clips.values() if frames])
         self.clips = clips
         self._set_reps(sorted(clips), selected)
         self.demo.select(routine)
@@ -167,7 +173,13 @@ class PracticeReview(QWidget):
         self.selection.setCurrentWidget(self.selector if len(numbers) > 10 else self.segments)
         self.select_rep()
 
+    def stop_timing(self):
+        if self.review_time is not None:
+            self.review_time.finish()
+            self.review_time = None
+
     def clear(self):
+        self.stop_timing()
         self.set_playing(False)
         self.in_tail = False
         self.tail_clock.invalidate()
@@ -275,5 +287,6 @@ class PracticeReview(QWidget):
         if index == self.frame_index:
             return
         self.frame_index = index
-        self.patient.image = QImage.fromData(frames[index][1])
+        with stage("decode_jpeg", self.review_time):
+            self.patient.image = QImage.fromData(frames[index][1])
         self.patient.update()

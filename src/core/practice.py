@@ -1,5 +1,6 @@
 """Offline DTW on completed repetitions. Detection is independent of comparability."""
 
+from .timing import measured, parameters
 from dataclasses import dataclass
 from math import exp
 
@@ -12,12 +13,16 @@ from .pose_sequence import PoseSequence, extract_sequence
 SQUAT_JOINTS = (23, 24, 25, 26, 27, 28)
 
 
+@measured("prepare_reference")
 def prepare_reference(routine, cancelled=None):
     path = routine.motion_template
-    if path is not None and path.is_file():
+    cached = path is not None and path.is_file()
+    parameters(cached_template=cached, exercise=routine.exercise)
+    if cached:
         sequence = PoseSequence.load(path)
     else:
         sequence = extract_sequence(routine.video_path, cancelled=cancelled)
+    parameters(frames=len(sequence.timestamp_ms), duration_ms=int(sequence.timestamp_ms[-1]))
     if routine.exercise in ("auto", "other"):
         return MotionReference(sequence)
     return interval_features(sequence, None, SQUAT_JOINTS)
@@ -65,7 +70,13 @@ def rep_encouragement(score):
     return "Keep practicing at your own pace!"
 
 
+@measured("assess")
 def assess(reference, sequence):
+    times = getattr(sequence, "times", None)
+    if times is None:
+        times = getattr(sequence, "timestamp_ms", ())
+    if len(times):
+        parameters(frames=len(times), span_ms=int(times[-1] - times[0]))
     try:
         if isinstance(reference, MotionReference):
             distance, count = reference.compare(sequence)
