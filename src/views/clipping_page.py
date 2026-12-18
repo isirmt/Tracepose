@@ -1,5 +1,6 @@
 ﻿import logging
 import shutil
+from core.timing import measured, stage
 from pathlib import Path
 
 from PyQt6.QtCore import QProcess, QSize, QThread, QThreadPool, QTimer, Qt, QUrl
@@ -31,6 +32,7 @@ class TemplateWorker(QThread):
         self.path = path
         self.template = None
 
+    @measured("create_template")
     def run(self):
         try:
             sequence = extract_sequence(self.path)
@@ -39,7 +41,8 @@ class TemplateWorker(QThread):
                     sequence.metadata["motion_profile"] = extract_motion_profile(sequence)
                 except Exception:
                     logging.exception("Could not profile motion. Keeping the original skeleton.")
-                self.template = sequence.to_bytes()
+                with stage("serialize"):
+                    self.template = sequence.to_bytes()
         except Exception:
             logging.exception("Could not extract skeleton. Saving video only.")
 

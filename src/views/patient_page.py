@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QSpinBox, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
+from core.timing import Measurement, stage
 from ui.button import BackButton, Button
 from ui.clickable_list import ClickableList
 from ui.line_chart import LineChart
@@ -43,6 +44,7 @@ class PatientPage(QWidget):
 
     def __init__(self, state: AppState, navigate: Callable[[Page], None]) -> None:
         super().__init__()
+        self.tracking_time = None
         self.state = state
         self.setObjectName("styledPage")
         self.worker = None
@@ -249,6 +251,7 @@ class PatientPage(QWidget):
         self.items.setCurrentRow(-1)
         self.items.blockSignals(False)
         self.release_worker()
+        self.stop_timing("interrupted")
         self.tracker = None
         self.routine = None
         self.ready = False
@@ -271,6 +274,7 @@ class PatientPage(QWidget):
             return
         self.recordings = ReviewClips()
         self.release_worker()
+        self.stop_timing("interrupted")
         self.tracker = None
         self.completed = 0
         self.end.setEnabled(False)
@@ -323,6 +327,7 @@ class PatientPage(QWidget):
             self.phase = "running"
             motion = self.worker.motion if self.worker else None
             self.tracker = MotionTracker(motion) if motion else SquatTracker()
+            self.tracking_time = Measurement("practice", exercise=self.routine.exercise)
             self.end.show()
             self.hint.setText(self.tracker.hint if motion else "Stand still to set your starting position.")
 
@@ -352,7 +357,8 @@ class PatientPage(QWidget):
             self.start_if_ready()
         if self.tracker is None:
             return
-        completed = self.tracker.append(ms, result)
+        with stage("track", self.tracking_time):
+            completed = self.tracker.append(ms, result)
         if isinstance(self.tracker, MotionTracker):
             self.hint.setText(self.tracker.hint)
         else:
@@ -392,7 +398,14 @@ class PatientPage(QWidget):
             self.recordings.clips.pop(number, None)
         self.show_results_if_ready()
 
+    def stop_timing(self, status):
+        if self.tracking_time is not None:
+            self.tracking_time.parameters.update(repetitions=self.completed, target=self.target.value())
+            self.tracking_time.finish(status)
+            self.tracking_time = None
+
     def finish(self):
+        self.stop_timing("ok")
         self.recordings.recent.clear()
         self.phase = "finishing"
         self.tracker = None
@@ -429,6 +442,7 @@ class PatientPage(QWidget):
         self.stack.setCurrentWidget(self.results)
 
     def unavailable(self):
+        self.stop_timing("unavailable")
         self.camera_ready = False
         self.feet_warning.reset()
         self.tracker = None

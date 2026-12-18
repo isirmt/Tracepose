@@ -19,6 +19,7 @@ from ui.clip_timeline import SeekTimeline
 from ui.rounded_preview import RoundedPreview
 
 from core.mediapipe_skeleton_extractor import detect_rgb, image_joints, video_detector
+from core.timing import measured, parameters, stage
 from core.motion_profile import JOINT_NAMES, PROFILE_VERSION, extract_motion_profile
 from core.pose_sequence import PoseSequence, SequenceBuilder, video_results
 from models.app_state import Routine
@@ -63,6 +64,7 @@ class PoseWorker(QThread):
         except Exception as error:
             self.failed.emit(str(error))
 
+    @measured("camera")
     def live(self, detector):
         last = -1
         while not self.isInterruptionRequested():
@@ -75,12 +77,15 @@ class PoseWorker(QThread):
             rows = np.frombuffer(raw, np.uint8).reshape(image.height(), image.bytesPerLine())
             rgb = rows[:, :image.width()*3].copy().reshape(image.height(), image.width(), 3)
             last = max(last + 1, timestamp)
-            result = detect_rgb(detector, rgb, last)
+            parameters(width=image.width(), height=image.height(), last_timestamp_ms=last)
+            with stage("pose_inference"):
+                result = detect_rgb(detector, rgb, last)
             self.live_frame.emit(last, rgb)
             self.sample.emit(last, result)
             joints = image_joints(result)
             self.preview.emit(rgb, joints)
 
+    @measured("review")
     def analyze(self, detector):
         poses = []
         builder = None

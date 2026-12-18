@@ -1,5 +1,6 @@
 """Learn the ordered poses of one cycle without assuming an exercise type."""
 
+from .timing import measured, parameters
 import numpy as np
 
 from .mediapipe_skeleton_extractor import BODY_JOINTS
@@ -57,9 +58,11 @@ def _turns(activity):
     return [index for index, _ in turns]
 
 
+@measured("motion_profile")
 def extract_motion_profile(sequence: PoseSequence) -> dict:
     """Return JSON-safe metadata. Never change the source poses or DTW settings."""
     duration = int(sequence.timestamp_ms[-1])
+    parameters(frames=len(sequence.timestamp_ms), duration_ms=duration, rate_hz=RATE_HZ)
     excluded = []
     profile = {"version": PROFILE_VERSION, "duration_ms": duration, "excluded_ids": excluded}
 
