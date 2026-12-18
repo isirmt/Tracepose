@@ -38,6 +38,7 @@ def draw_pose(rgb, joints):
 
 
 class PoseWorker(QThread):
+    live_frame = pyqtSignal(object, object)
     sample = pyqtSignal(object, object)
     preview = pyqtSignal(object, object)
     progress = pyqtSignal(str)
@@ -74,6 +75,7 @@ class PoseWorker(QThread):
             rgb = rows[:, :image.width()*3].copy().reshape(image.height(), image.width(), 3)
             last = max(last + 1, timestamp)
             result = detect_rgb(detector, rgb, last)
+            self.live_frame.emit(last, rgb)
             self.sample.emit(last, result)
             joints = image_joints(result)
             self.preview.emit(rgb, joints)
