@@ -10,6 +10,21 @@
 
 [Download the latest Windows installer](https://github.com/isirmt/Tracepose/releases/latest)
 
+## Screenshots
+
+The results shown below use example data. No camera footage or personal data is included.
+
+<table>
+  <tr>
+    <th width="50%">Home</th>
+    <th width="50%">Practice results</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/home.png" alt="Tracepose home screen" width="480"></td>
+    <td width="50%"><img src="docs/images/results.png" alt="Example practice results showing a score and progress chart" width="480"></td>
+  </tr>
+</table>
+
 ## Windows installer build
 
 In a Windows development environment, install the application requirements and
