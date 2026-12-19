@@ -4,11 +4,15 @@
   <img src="src/assets/favicon.ico" alt="Tracepose icon" width="96" height="96">
 </p>
 
-[![Tests](https://github.com/isirmt/Tracepose/actions/workflows/tests.yml/badge.svg)](https://github.com/isirmt/Tracepose/actions/workflows/tests.yml)
-[![Latest release](https://img.shields.io/github/v/release/isirmt/Tracepose?label=release)](https://github.com/isirmt/Tracepose/releases/latest)
-[![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://github.com/isirmt/Tracepose/actions/workflows/tests.yml"><img src="https://github.com/isirmt/Tracepose/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/isirmt/Tracepose/releases/latest"><img src="https://img.shields.io/github/v/release/isirmt/Tracepose?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL%20v3-blue.svg" alt="License: GPL v3"></a>
+</p>
 
-[Download the latest Windows installer](https://github.com/isirmt/Tracepose/releases/latest)
+<p align="center">
+  <a href="https://github.com/isirmt/Tracepose/releases/latest"><img src="https://img.shields.io/badge/Download%20Windows%20installer-386f8c?style=for-the-badge&amp;logo=windows&amp;logoColor=white" alt="Download the latest Windows installer"></a>
+</p>
 
 ## Screenshots
 
