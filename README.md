@@ -1,4 +1,14 @@
-# Tracepose
+<h1 align="center">Tracepose</h1>
+
+<p align="center">
+  <img src="src/assets/favicon.ico" alt="Tracepose icon" width="96" height="96">
+</p>
+
+[![Tests](https://github.com/isirmt/Tracepose/actions/workflows/tests.yml/badge.svg)](https://github.com/isirmt/Tracepose/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/isirmt/Tracepose?label=release)](https://github.com/isirmt/Tracepose/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue.svg)](LICENSE)
+
+[Download the latest Windows installer](https://github.com/isirmt/Tracepose/releases/latest)
 
 ## Windows installer build
 
