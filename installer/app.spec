@@ -18,5 +18,5 @@ a = Analysis([str(root / "src/app.py")], pathex=[str(root / "src")], binaries=bi
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Tracepose",
           debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
-          console=False)
+          console=False, icon=str(root / "src/assets/favicon.ico"))
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Tracepose")

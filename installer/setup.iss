@@ -17,6 +17,7 @@ OutputBaseFilename=Tracepose-Setup
 Compression=lzma2
 SolidCompression=yes
 LicenseFile=..\LICENSE
+SetupIconFile=..\src\assets\favicon.ico
 UninstallDisplayIcon={app}\Tracepose.exe
 
 [Files]
